@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FacArena shared definitions",
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Lowercase identifier; robot names double as ROS namespaces."
+    },
+    "vec2": {
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "vec3": {
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "positive_vec2": {
+      "type": "array",
+      "items": {"type": "number", "exclusiveMinimum": 0},
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "positive_vec3": {
+      "type": "array",
+      "items": {"type": "number", "exclusiveMinimum": 0},
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "color": {
+      "type": "array",
+      "items": {"type": "number", "minimum": 0, "maximum": 1},
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "RGB, 0..1"
+    },
+    "pose": {
+      "type": "object",
+      "description": "Planar pose in the hall frame (origin at a hall corner, Z up, metres). Give the heading as yaw (rad) or yaw_deg, not both.",
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "z": {"type": "number", "description": "Height of the robot/object origin. Omitted: on the floor (robots are dropped onto it)."},
+        "yaw": {"type": "number", "description": "Heading, radians"},
+        "yaw_deg": {"type": "number", "description": "Heading, degrees"}
+      },
+      "required": ["x", "y"],
+      "additionalProperties": false,
+      "not": {"required": ["yaw", "yaw_deg"]}
+    },
+    "footprint": {
+      "type": "object",
+      "description": "2D outline used to check overlaps: a box [length_x, width_y] centred on the origin, or a radius.",
+      "properties": {
+        "box": {"$ref": "#/$defs/positive_vec2"},
+        "radius": {"type": "number", "exclusiveMinimum": 0},
+        "offset": {"$ref": "#/$defs/vec2", "description": "Centre of the outline in the robot frame"}
+      },
+      "oneOf": [{"required": ["box"]}, {"required": ["radius"]}],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../fac_arena_core/fac_arena_core/schema/profile.schema.json
+# SO-101 arm, fixed base, position-controlled through /<name>/joint_command.
+description:
+  path: ~/Projects/so101_env/src/so101_description
+  # so101.urdf.xacro pulls in so101_gazebo and so101_moveit_config, which are not in that workspace
+  entry: urdf/so101.urdf
+import:
+  fix_base: true
+  self_collision: false  # links repeat their children's collision shapes; self-collision makes it explode
+joints:
+  # 17.42 Nm/deg and 0.0477 Nm*s/deg from so101_env's joint_drives.yaml, in per-radian units
+  - {match: ".*", target: position, stiffness: 998.0, damping: 2.73}
+base:
+  type: fixed
+ros:
+  control: joint_command
+footprint:
+  box: [0.12, 0.10]

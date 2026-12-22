@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FacArena robot profile",
+  "description": "The simulation side of a robot: where its description lives, how to import it, how its base moves, its sensors and ROS interface. The description folder itself is never modified.",
+  "type": "object",
+  "properties": {
+    "description": {"$ref": "#/$defs/description"},
+    "import": {"$ref": "#/$defs/import"},
+    "joints": {"type": "array", "items": {"$ref": "#/$defs/joint_rule"}, "default": []},
+    "base": {"$ref": "#/$defs/base"},
+    "sensors": {"type": "array", "items": {"$ref": "#/$defs/sensor"}, "default": []},
+    "ros": {"$ref": "#/$defs/ros"},
+    "footprint": {"$ref": "common.schema.json#/$defs/footprint"}
+  },
+  "required": ["description", "base"],
+  "additionalProperties": false,
+  "$defs": {
+    "description": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "description": "Folder of the description package (~ is expanded); need not be built"},
+        "package": {"type": "string", "description": "Name of a built ROS package, or of a package found in search_paths"},
+        "entry": {"type": "string", "description": "URDF/xacro file relative to the package; omitted: auto-detected under urdf/"},
+        "xacro_args": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean"]}, "default": {}},
+        "env": {"type": "object", "additionalProperties": {"type": "string"}, "default": {}, "description": "Environment for xacro's $(env)/$(optenv)"},
+        "search_paths": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Folders searched (recursively) for packages used by $(find ...) and package://"},
+        "usd": {"type": "string", "description": "Use this pre-tuned USD instead of importing the URDF (the URDF is still used by robot_state_publisher)"}
+      },
+      "anyOf": [{"required": ["path"]}, {"required": ["package"]}],
+      "additionalProperties": false
+    },
+    "import": {
+      "type": "object",
+      "properties": {
+        "fix_base": {"type": "boolean", "default": false},
+        "collision": {"enum": ["convex_hull", "convex_decomposition", "bounding_cube", "bounding_sphere"], "default": "convex_hull"},
+        "merge_fixed_joints": {"type": "boolean", "default": false},
+        "self_collision": {"type": "boolean", "default": false},
+        "link_density": {"type": "number", "exclusiveMinimum": 0, "description": "kg/m^3 for links without inertial data"}
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "joint_rule": {
+      "type": "object",
+      "description": "Applies to every joint whose name matches the regex; later rules win.",
+      "properties": {
+        "match": {"type": "string", "description": "Python regex, searched in the joint name"},
+        "target": {"enum": ["position", "velocity", "none"], "default": "position"},
+        "stiffness": {"type": "number", "minimum": 0, "description": "Nm/rad (revolute) or N/m (prismatic)"},
+        "damping": {"type": "number", "minimum": 0, "description": "Nm*s/rad (revolute) or N*s/m (prismatic)"},
+        "max_force": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "required": ["match"],
+      "additionalProperties": false
+    },
+    "base": {
+      "type": "object",
+      "properties": {
+        "type": {"enum": ["fixed", "differential", "mecanum", "omni"]},
+        "drive": {"enum": ["kinematic", "physical"], "default": "kinematic", "description": "kinematic: velocity is written to the base each physics step (cheap). physical: wheels/rollers (not implemented yet)"},
+        "max_linear": {"type": "number", "exclusiveMinimum": 0, "default": 1.0, "description": "m/s, commands are clamped"},
+        "max_angular": {"type": "number", "exclusiveMinimum": 0, "default": 1.5, "description": "rad/s, commands are clamped"},
+        "cmd_timeout": {"type": "number", "exclusiveMinimum": 0, "default": 0.5, "description": "seconds (sim time) without cmd_vel before the base stops"},
+        "wheels": {"type": "array", "items": {"type": "string"}, "description": "Wheel joint names (informational for kinematic drive)"},
+        "left": {"type": "string", "description": "Left wheel joint (differential)"},
+        "right": {"type": "string", "description": "Right wheel joint (differential)"},
+        "wheel_radius": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "sensor": {
+      "type": "object",
+      "properties": {"type": {"enum": ["lidar_2d", "imu"]}},
+      "required": ["type"],
+      "oneOf": [{"$ref": "#/$defs/lidar_2d"}, {"$ref": "#/$defs/imu"}]
+    },
+    "lidar_2d": {
+      "type": "object",
+      "properties": {
+        "type": {"const": "lidar_2d"},
+        "name": {"$ref": "common.schema.json#/$defs/name", "default": "lidar"},
+        "link": {"type": "string", "description": "URDF link the lidar is mounted on (also the scan frame_id)"},
+        "topic": {"type": "string", "default": "scan"},
+        "hz": {"type": "number", "exclusiveMinimum": 0, "default": 10},
+        "engine": {"enum": ["raycast", "rtx"], "default": "raycast", "description": "raycast: PhysX scene queries, cheap. rtx: rendered RTX lidar, realistic but ~4-5 ms/frame each"},
+        "fov_deg": {"type": "number", "exclusiveMinimum": 0, "maximum": 360, "default": 270},
+        "rays": {"type": "integer", "minimum": 2, "maximum": 4096, "default": 270},
+        "range": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2, "default": [0.1, 25.0]},
+        "rtx_config": {"type": "string", "default": "Example_Rotary_2D", "description": "Isaac lidar config for engine: rtx"},
+        "self_filter": {"type": "boolean", "default": true, "description": "engine raycast: rays that hit this robot itself at start-up ignore the robot (their origin moves past it)"}
+      },
+      "required": ["type", "link"],
+      "additionalProperties": false
+    },
+    "imu": {
+      "type": "object",
+      "properties": {
+        "type": {"const": "imu"},
+        "name": {"$ref": "common.schema.json#/$defs/name", "default": "imu"},
+        "link": {"type": "string"},
+        "topic": {"type": "string", "default": "imu"},
+        "hz": {"type": "number", "exclusiveMinimum": 0, "default": 60, "description": "Published at most once per rendered frame (60 Hz sim time)"}
+      },
+      "required": ["type", "link"],
+      "additionalProperties": false
+    },
+    "ros": {
+      "type": "object",
+      "properties": {
+        "control": {"enum": ["cmd_vel", "joint_command", "ros2_control", "none"], "description": "Omitted: cmd_vel for mobile bases, joint_command for fixed ones"},
+        "cmd_vel_type": {"enum": ["twist", "twist_stamped"], "default": "twist"},
+        "odom": {"type": "boolean", "default": true},
+        "joint_states_hz": {"type": "number", "exclusiveMinimum": 0, "default": 60},
+        "odom_hz": {"type": "number", "exclusiveMinimum": 0, "default": 50}
+      },
+      "additionalProperties": false,
+      "default": {}
+    }
+  }
+}

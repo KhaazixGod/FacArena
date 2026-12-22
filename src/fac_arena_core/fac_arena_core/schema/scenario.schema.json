@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FacArena scenario",
+  "description": "A factory hall, its objects, named spawn points and zones. Robots are declared in a separate robots.yaml.",
+  "type": "object",
+  "properties": {
+    "name": {"$ref": "common.schema.json#/$defs/name"},
+    "description": {"type": "string"},
+    "hall": {
+      "type": "object",
+      "description": "Parametric shell. The floor spans [0, size_x] x [0, size_y]; walls stand just outside it.",
+      "properties": {
+        "size": {"$ref": "common.schema.json#/$defs/positive_vec2", "description": "[x, y] interior size, metres"},
+        "height": {"type": "number", "exclusiveMinimum": 0, "default": 8.0},
+        "wall_thickness": {"type": "number", "exclusiveMinimum": 0, "default": 0.25},
+        "pillars": {
+          "type": "object",
+          "description": "Grid of square pillars, starting `spacing` away from the walls.",
+          "properties": {
+            "spacing": {"$ref": "common.schema.json#/$defs/positive_vec2"},
+            "size": {"type": "number", "exclusiveMinimum": 0, "default": 0.4}
+          },
+          "required": ["spacing"],
+          "additionalProperties": false
+        },
+        "floor": {
+          "type": "object",
+          "properties": {
+            "lanes": {"type": "boolean", "default": true, "description": "Paint a yellow safety border and aisle lines"},
+            "color": {"$ref": "common.schema.json#/$defs/color", "default": [0.42, 0.44, 0.46]}
+          },
+          "additionalProperties": false,
+          "default": {}
+        },
+        "lighting": {"enum": ["industrial", "dome"], "default": "industrial"}
+      },
+      "required": ["size"],
+      "additionalProperties": false
+    },
+    "physics": {
+      "type": "object",
+      "properties": {
+        "hz": {"type": "number", "minimum": 30, "maximum": 1000, "default": 120},
+        "solver": {"enum": ["TGS", "PGS"], "default": "TGS"},
+        "deterministic": {"type": "boolean", "default": false}
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "spawn_points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"$ref": "common.schema.json#/$defs/name"},
+          "pose": {"$ref": "common.schema.json#/$defs/pose"}
+        },
+        "required": ["name", "pose"],
+        "additionalProperties": false
+      },
+      "default": []
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"$ref": "common.schema.json#/$defs/name"},
+          "type": {"enum": ["area", "keepout"]},
+          "polygon": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/vec2"}, "minItems": 3}
+        },
+        "required": ["name", "type", "polygon"],
+        "additionalProperties": false
+      },
+      "default": []
+    },
+    "objects": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/object"},
+      "default": []
+    }
+  },
+  "required": ["name", "hall"],
+  "additionalProperties": false,
+  "$defs": {
+    "object": {
+      "type": "object",
+      "properties": {
+        "name": {"$ref": "common.schema.json#/$defs/name", "description": "Optional; generated from the asset when omitted"},
+        "asset": {
+          "type": "string",
+          "pattern": "^(builtin|nvidia|file):.+$",
+          "description": "builtin:<box|pallet|rack|table>; nvidia:<path under Assets/Isaac/6.0> and file:<usd> come in Phase 2"
+        },
+        "pose": {"$ref": "common.schema.json#/$defs/pose"},
+        "params": {"type": "object", "description": "Asset parameters, e.g. {size: [1, 1, 1]} for builtin:box", "default": {}},
+        "array": {
+          "type": "object",
+          "description": "Repeat the object on a grid in its own frame.",
+          "properties": {
+            "count": {
+              "type": "array",
+              "items": {"type": "integer", "minimum": 1},
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "step": {"$ref": "common.schema.json#/$defs/vec2"}
+          },
+          "required": ["count", "step"],
+          "additionalProperties": false
+        },
+        "physics": {"enum": ["static", "dynamic", "none"], "default": "static"},
+        "semantic": {"type": "string", "description": "Semantic label (for perception and the referee)"},
+        "color": {"$ref": "common.schema.json#/$defs/color"}
+      },
+      "required": ["asset", "pose"],
+      "additionalProperties": false
+    }
+  }
+}

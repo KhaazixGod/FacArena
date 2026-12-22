@@ -187,7 +187,7 @@ objects:
   - (c) Tải và cache props NVIDIA từ asset root (S3 `…/Assets/Isaac/6.0`) có ổn không?
   - (d) 8 ridgeback có RTX lidar thì tốn bao nhiêu VRAM, RTF đạt bao nhiêu?
 
-**Phase 1: MVP, spawn robot từ YAML vào xưởng**
+**Phase 1: MVP, spawn robot từ YAML vào xưởng** — *xong 2026-12-23, chờ duyệt; ghi chú và kết quả test trong `docs/phase1-notes.md`*
 - `fac_arena_core`:
   - Schema, loader, description resolver, compile, lệnh `fac-arena validate`.
   - Validation: pose nằm trong hall, footprint không chồng lên object hay robot khác, spawn_point có tồn tại, tên không trùng.

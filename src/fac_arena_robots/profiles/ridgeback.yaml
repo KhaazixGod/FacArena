@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../fac_arena_core/fac_arena_core/schema/profile.schema.json
+# Clearpath Ridgeback: mecanum base driven kinematically, front Hokuyo UST-10LX and IMU.
+description:
+  path: ~/Projects/openarm_ridgeback_ws/src/ridgeback_description
+  entry: urdf/ridgeback.urdf.xacro
+  env:
+    RIDGEBACK_FRONT_HOKUYO_LASER: "1"  # adds the front_laser link
+import:
+  fix_base: false
+  # the front laser sits in a recess of the chassis collision mesh; a single convex hull fills
+  # the recess and every lidar ray would start inside the robot (Phase 1 finding)
+  collision: convex_decomposition
+joints:
+  - {match: "_wheel$", target: none}   # the kinematic drive moves the base, wheels roll freely
+  - {match: "_rocker$", target: none}  # passive front rocker
+base:
+  type: mecanum
+  drive: kinematic
+  wheels: [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
+  wheel_radius: 0.0759
+  max_linear: 1.1
+  max_angular: 2.0
+sensors:
+  # 270 rays over 270 deg: the ray count the Phase 0 budget (RTF 0.9 with 8 robots) was measured with
+  - {type: lidar_2d, link: front_laser, topic: scan, hz: 10, fov_deg: 270, rays: 270, range: [0.06, 20.0]}
+  - {type: imu, link: imu_link, topic: imu}
+ros:
+  control: cmd_vel
+  odom: true
+footprint:
+  box: [0.96, 0.79]

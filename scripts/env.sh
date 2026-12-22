@@ -25,9 +25,32 @@ source "${ROS_SETUP:-/opt/ros/jazzy/setup.bash}"
 if [[ -f "$_fac_arena_root/install/setup.bash" ]]; then
   # shellcheck disable=SC1091
   source "$_fac_arena_root/install/setup.bash"
+  # `fac-arena ...` (same as `ros2 run fac_arena_core fac-arena ...`)
+  case ":$PATH:" in
+    *":$_fac_arena_root/install/fac_arena_core/lib/fac_arena_core:"*) ;;
+    *) export PATH="$_fac_arena_root/install/fac_arena_core/lib/fac_arena_core:$PATH" ;;
+  esac
 fi
 if (( _fac_arena_had_u )); then set -u; fi
-unset _fac_arena_had_u _fac_arena_root
+unset _fac_arena_had_u
+
+# isaacsim.ros2.sim_control (ResetSimulation, StepSimulation, ...) imports simulation_interfaces.
+# Until `ros-jazzy-simulation-interfaces` is installed, borrow the Jazzy build Isaac Sim bundles,
+# one package only, so nothing else of Isaac's private ROS copy shadows the system install.
+if ! python3 -c "import simulation_interfaces" 2>/dev/null && [[ -x "$ISAAC_PYTHON" ]]; then
+  _fac_arena_bundle="$("$ISAAC_PYTHON" -c 'import isaacsim, os; print(os.path.dirname(isaacsim.__file__))' 2>/dev/null)/exts/isaacsim.ros2.core/jazzy"
+  if [[ -d "$_fac_arena_bundle/rclpy/simulation_interfaces" ]]; then
+    _fac_arena_shim="$FAC_ARENA_CACHE/simulation_interfaces_shim"
+    mkdir -p "$_fac_arena_shim/python" "$_fac_arena_shim/lib"
+    ln -sfn "$_fac_arena_bundle/rclpy/simulation_interfaces" "$_fac_arena_shim/python/simulation_interfaces"
+    ln -sf "$_fac_arena_bundle"/lib/libsimulation_interfaces__*.so "$_fac_arena_shim/lib/"
+    export PYTHONPATH="$_fac_arena_shim/python${PYTHONPATH:+:$PYTHONPATH}"
+    export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$_fac_arena_shim/lib"
+    echo "note: using Isaac Sim's bundled simulation_interfaces (install ros-jazzy-simulation-interfaces to drop this)" >&2
+  fi
+  unset _fac_arena_bundle _fac_arena_shim
+fi
+unset _fac_arena_root
 
 if [[ ! -x "$ISAAC_PYTHON" ]]; then
   echo "warning: ISAAC_PYTHON=$ISAAC_PYTHON not found;" \

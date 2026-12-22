@@ -10,11 +10,12 @@ setup(
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
     ],
+    package_data={package_name: ["schema/*.schema.json"]},
     install_requires=["setuptools"],
     zip_safe=True,
     maintainer="FacArena maintainers",
     maintainer_email="todo@example.com",
     description="FacArena scenario/robot schema, loader, description resolver and compiler (system Python, no Isaac imports)",
     license="TODO",
-    entry_points={"console_scripts": []},
+    entry_points={"console_scripts": ["fac-arena = fac_arena_core.cli:main"]},
 )

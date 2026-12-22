@@ -5,6 +5,7 @@ Scenario khai báo bằng YAML, robot import từ folder description, pose bắt
 
 - Kế hoạch và roadmap: [docs/PLAN.md](docs/PLAN.md)
 - Kết quả Phase 0 (spike): [docs/phase0-findings.md](docs/phase0-findings.md)
+- Phase 1 (MVP): cách chạy, kết quả test, quirk của Isaac 6.0: [docs/phase1-notes.md](docs/phase1-notes.md)
 
 ## Yêu cầu
 
@@ -29,6 +30,40 @@ colcon build --symlink-install
 source scripts/env.sh
 ```
 Chưa cài bước 1 thì build tạm bằng `colcon build --symlink-install --packages-skip topic_based_ros2_control`.
+Khi đó `scripts/env.sh` mượn `simulation_interfaces` đóng gói sẵn trong Isaac và in ra một dòng `note:`.
+
+## Chạy
+
+```bash
+source scripts/env.sh
+fac-arena list                                   # scenario và profile robot tìm thấy
+fac-arena validate empty_hall                    # kiểm tra YAML, không mở Isaac
+ros2 launch fac_arena_bringup arena.launch.py scenario:=empty_hall rviz:=true
+ros2 launch fac_arena_bringup arena.launch.py robots:=my_robots.yaml gui:=true tf_mode:=prefixed rviz:=true
+```
+
+| Launch arg | Mặc định | Ý nghĩa |
+|---|---|---|
+| `scenario` | `empty_hall` | tên scenario, folder hoặc `scenario.yaml` |
+| `robots` | `robots.yaml` cạnh scenario | danh sách robot và pose bắt đầu |
+| `gui` | `false` | mở cửa sổ Isaac Sim |
+| `rviz`, `rviz_robot` | `false`, robot đầu tiên | mở RViz. Ở chế độ `namespaced`, chọn robot cần xem |
+| `tf_mode` | `namespaced` | `namespaced`: `/<robot>/tf`, frame không prefix (kiểu Nav2 multi-robot). `prefixed`: `/tf` chung, frame `<robot>/...` |
+| `realtime` | `true` | `false` thì chạy nhanh nhất có thể |
+
+Topic theo namespace `/<robot>/`:
+- AMR: `cmd_vel`, `odom`, `scan`, `imu`.
+- Tay máy: `joint_command`.
+- Mọi robot: `joint_states`, `tf`, `tf_static`, `robot_description`.
+
+Toàn cục có `/clock` và các service `simulation_interfaces` (`/reset_simulation`...). Ví dụ teleop, gửi lệnh cho tay máy, reset: xem [docs/phase1-notes.md](docs/phase1-notes.md#cách-chạy).
+
+## Test
+
+```bash
+python3 -m pytest src/fac_arena_core/test src/fac_arena_sim/test   # unit, không cần Isaac
+test/integration/run_empty_hall.sh /tmp/fac_arena_it               # launch thật, headless, khoảng 3 phút
+```
 
 ## Cấu trúc
 

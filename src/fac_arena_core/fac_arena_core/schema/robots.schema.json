@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FacArena robots",
+  "description": "Which robots to spawn and where. Each robot uses a profile (by name or path) and/or inline profile fields; overrides are deep-merged last.",
+  "type": "object",
+  "properties": {
+    "robots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/robot"}
+    }
+  },
+  "required": ["robots"],
+  "additionalProperties": false,
+  "$defs": {
+    "robot": {
+      "type": "object",
+      "properties": {
+        "name": {"$ref": "common.schema.json#/$defs/name", "description": "Also the ROS namespace (/<name>/...) and the prim /World/Robots/<name>"},
+        "profile": {"type": "string", "description": "Profile name from fac_arena_robots (e.g. ridgeback) or a path to a profile YAML"},
+        "pose": {"$ref": "common.schema.json#/$defs/pose"},
+        "spawn_point": {"$ref": "common.schema.json#/$defs/name", "description": "Named spawn point of the scenario"},
+        "overrides": {"type": "object", "description": "Deep-merged into the profile for this robot only (lists are replaced)"},
+        "description": {"$ref": "profile.schema.json#/$defs/description"},
+        "import": {"$ref": "profile.schema.json#/$defs/import"},
+        "joints": {"type": "array", "items": {"$ref": "profile.schema.json#/$defs/joint_rule"}},
+        "base": {"$ref": "profile.schema.json#/$defs/base"},
+        "sensors": {"type": "array", "items": {"$ref": "profile.schema.json#/$defs/sensor"}},
+        "ros": {"$ref": "profile.schema.json#/$defs/ros"},
+        "footprint": {"$ref": "common.schema.json#/$defs/footprint"}
+      },
+      "required": ["name"],
+      "oneOf": [{"required": ["pose"]}, {"required": ["spawn_point"]}],
+      "anyOf": [{"required": ["profile"]}, {"required": ["description"]}],
+      "additionalProperties": false
+    }
+  }
+}
