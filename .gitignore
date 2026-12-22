@@ -1,0 +1,15 @@
+# colcon
+build/
+install/
+log/
+
+# third-party sources pulled with `vcs import src/external < fac_arena.repos`
+src/external/
+
+# arena outputs (run specs, reports, recordings)
+runs/
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,7 @@
+# Third-party sources that have no apt release for ROS 2 Jazzy.
+#   vcs import src/external < fac_arena.repos
+repositories:
+  topic_based_ros2_control:
+    type: git
+    url: https://github.com/PickNikRobotics/topic_based_ros2_control.git
+    version: 0.3.0   # release tag; CI covers jazzy (there is no jazzy branch)
