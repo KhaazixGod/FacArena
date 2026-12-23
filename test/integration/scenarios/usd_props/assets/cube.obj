@@ -1,0 +1,16 @@
+# 0.5 m cube centred on the origin (written by hand for the usd_props test)
+o cube
+v -0.25 -0.25 -0.25
+v  0.25 -0.25 -0.25
+v  0.25  0.25 -0.25
+v -0.25  0.25 -0.25
+v -0.25 -0.25  0.25
+v  0.25 -0.25  0.25
+v  0.25  0.25  0.25
+v -0.25  0.25  0.25
+f 1 4 3 2
+f 5 6 7 8
+f 1 2 6 5
+f 2 3 7 6
+f 3 4 8 7
+f 4 1 5 8

@@ -22,12 +22,17 @@ def _model_name(urdf_text: str, fallback: str) -> str:
     return re.sub(r"[^A-Za-z0-9_]", "_", m.group(1)) if m else fallback
 
 
+# import options applied to the spawned robot, not to the cached USD: they must not change its cache key
+SPAWN_TIME_IMPORT_KEYS = ("gravity_compensation",)
+
+
 def import_usd(robot: dict, cache_root: Path, isaac_version: str) -> str:
     """The robot's USD: description.usd if given, else the URDF imported once per (URDF, meshes, config, Isaac)."""
     if robot["description"].get("usd"):
         return robot["description"]["usd"]
     targets = {f"^{re.escape(j['name'])}$": j["target"] for j in robot["joints"]}
-    config = {"import": robot["import"], "targets": targets, "isaac": isaac_version, "importer_layout": 1}
+    imported = {k: v for k, v in robot["import"].items() if k not in SPAWN_TIME_IMPORT_KEYS}
+    config = {"import": imported, "targets": targets, "isaac": isaac_version, "importer_layout": 1}
     key = hashlib.sha256((robot["description"]["content_hash"] + json.dumps(config, sort_keys=True)).encode()).hexdigest()
     folder = cache_root / "robots" / key[:16]
     marker = folder / ".usd_path"
@@ -152,8 +157,8 @@ def articulation_root(stage, root_path: str) -> str | None:
 
 
 def apply_joint_gains(stage, path: str, joints: list[dict]) -> list[str]:
-    """Author stiffness/damping/maxForce (SI in the profile; USD angular drives are per degree)."""
-    from pxr import Usd, UsdPhysics
+    """Author stiffness/damping/maxForce (SI in the profile; USD angular drives are per degree) and armature."""
+    from pxr import PhysxSchema, Usd, UsdPhysics
 
     by_name = {j["name"]: j for j in joints}
     done = []
@@ -163,6 +168,8 @@ def apply_joint_gains(stage, path: str, joints: list[dict]) -> list[str]:
             continue
         angular = prim.IsA(UsdPhysics.RevoluteJoint)
         kind = "angular" if angular else "linear"
+        if j.get("armature"):  # SI for both joint types
+            PhysxSchema.PhysxJointAPI.Apply(prim).CreateArmatureAttr().Set(float(j["armature"]))
         drive = UsdPhysics.DriveAPI.Get(prim, kind)
         if j["target"] == "none":
             if prim.HasAPI(UsdPhysics.DriveAPI, kind):
@@ -178,6 +185,19 @@ def apply_joint_gains(stage, path: str, joints: list[dict]) -> list[str]:
         if j.get("max_force"):
             drive.CreateMaxForceAttr().Set(float(j["max_force"]))
         done.append(j["name"])
+    return done
+
+
+def set_gravity_compensation(stage, path: str, patterns: list[str]) -> list[str]:
+    """Bodies whose link name matches a pattern ignore gravity; returns their names."""
+    from pxr import PhysxSchema, Usd, UsdPhysics
+
+    regexes = [re.compile(p) for p in patterns]
+    done = []
+    for prim in Usd.PrimRange(stage.GetPrimAtPath(path)):
+        if prim.HasAPI(UsdPhysics.RigidBodyAPI) and any(r.search(prim.GetName()) for r in regexes):
+            PhysxSchema.PhysxRigidBodyAPI.Apply(prim).CreateDisableGravityAttr().Set(True)
+            done.append(prim.GetName())
     return done
 
 

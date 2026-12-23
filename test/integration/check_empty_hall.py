@@ -40,6 +40,7 @@ class Checker(Node):
         self.amr, self.arm = amr, arm
         self.last: dict[str, object] = {}
         self.counts: dict[str, int] = {}
+        self.stamps: dict[str, list[float]] = {}
         latched = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         subs = [(Clock, "/clock", 10), (Odometry, f"/{amr}/odom", 10), (LaserScan, f"/{amr}/scan", 10),
                 (Imu, f"/{amr}/imu", 10), (JointState, f"/{amr}/joint_states", 10), (TFMessage, f"/{amr}/tf", 10),
@@ -52,6 +53,9 @@ class Checker(Node):
     def _store(self, topic: str, msg) -> None:
         self.last[topic] = msg
         self.counts[topic] = self.counts.get(topic, 0) + 1
+        header = getattr(msg, "header", None)
+        if header is not None:
+            self.stamps.setdefault(topic, []).append(header.stamp.sec + header.stamp.nanosec * 1e-9)
 
     def sim_now(self) -> float:
         c = self.last.get("/clock")
@@ -174,14 +178,21 @@ def main() -> int:
         print(json.dumps(report, indent=2))
         return 1
 
-    # rates over 3 sim seconds
-    node.counts = {}
+    # rates over 3 sim seconds: from the messages' own stamps where they have a header (a count over a
+    # window is off by a message or two at its ends), else counted against /clock
+    node.counts, node.stamps = {}, {}
     t0 = node.sim_now()
     node.spin_sim(3.0)
     dt = max(node.sim_now() - t0, 1e-6)
-    rates = {t: round(node.counts.get(t, 0) / dt, 1) for t in need if t != f"/{arm}/tf_static"}
-    check("rates", rates[f"/{amr}/scan"] >= 8 and rates[f"/{amr}/odom"] >= 30 and rates[f"/{arm}/joint_states"] >= 30,
-          per_sim_second=rates)
+
+    def per_sim_second(topic):
+        s = node.stamps.get(topic, [])
+        if len(s) >= 3 and s[-1] > s[0]:
+            return round((len(s) - 1) / (s[-1] - s[0]), 2)
+        return round(node.counts.get(topic, 0) / dt, 1)
+    rates = {t: per_sim_second(t) for t in need if t != f"/{arm}/tf_static"}
+    check("rates", 9.5 <= rates[f"/{amr}/scan"] <= 10.5 and rates[f"/{amr}/odom"] >= 30
+          and rates[f"/{arm}/joint_states"] >= 30, per_sim_second=rates)
 
     # scan sanity at the start pose (3, 3, yaw 0): the south wall is ~3 m to the right
     scan: LaserScan = node.last[f"/{amr}/scan"]

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -24,6 +25,12 @@ def parse_args(argv=None):
     p.add_argument("--fast", action="store_true", help="no real-time rate limit (overrides the spec)")
     p.add_argument("--exit-after", type=float, default=0.0, help="quit after this many wall seconds (tests)")
     p.add_argument("--debug", action="store_true", help="log every robot's base pose and joints once per sim second")
+    p.add_argument("--perf", type=float, default=0.0, metavar="SECONDS",
+                   help="log the real-time factor and frame time every SECONDS of wall time")
+    p.add_argument("--verify", action="store_true",
+                   help="check every object's bounding box against its compiled footprint, log the result")
+    p.add_argument("--snapshot", metavar="DIR", default="",
+                   help="once READY, render the hall (overview.png, top.png) and each robot (robot_<name>.png) into DIR; works headless")
     return p.parse_args(argv)
 
 
@@ -42,7 +49,8 @@ def main(argv=None) -> None:
     sim_app = appmod.start(gui=gui, realtime=realtime)
     log = appmod.log
     try:
-        run(sim_app, spec, spec_path, gui=gui, realtime=realtime, exit_after=args.exit_after, debug=args.debug)
+        run(sim_app, spec, spec_path, gui=gui, realtime=realtime, exit_after=args.exit_after, debug=args.debug,
+            snapshot=args.snapshot, verify=args.verify, perf=args.perf)
     except Exception:  # noqa: BLE001 -- report, then skip Kit's slow teardown
         import traceback
 
@@ -53,7 +61,7 @@ def main(argv=None) -> None:
 
 
 def run(sim_app, spec: dict, spec_path: Path, *, gui: bool, realtime: bool, exit_after: float,
-        debug: bool = False) -> None:
+        debug: bool = False, snapshot: str = "", verify: bool = False, perf: float = 0.0) -> None:
     from . import app as appmod
     from . import control, robots, ros_io, sensors, world
 
@@ -69,8 +77,17 @@ def run(sim_app, spec: dict, spec_path: Path, *, gui: bool, realtime: bool, exit
     stage = world.new_stage(sim_app, spec["physics"])
     SimulationManager.enable_fabric(bool(spec["options"].get("fabric", True)))
     world.build_hall(stage, spec["hall"], spec["zones"])
-    world.build_objects(stage, spec["objects"])
+    unsynced = [o["name"] for o in spec["objects"] if o.get("kind") == "usd" and not o.get("usd")]
+    if unsynced:
+        raise RuntimeError(f"objects without a local USD (run `fac-arena assets sync`): {', '.join(unsynced[:5])}")
+    for warning in world.build_objects(stage, spec["objects"]):
+        log(f"WARNING: {warning}")
     log(f"world: hall {spec['hall']['size']} m, {len(spec['objects'])} objects, {len(spec['zones'])} zones")
+    if verify:
+        problems = world.verify_objects(stage, spec["objects"])
+        for line in problems:
+            log(f"VERIFY FAIL {line}")
+        log(f"VERIFY objects: {len(spec['objects']) - len(problems)}/{len(spec['objects'])} match their footprints")
 
     cache_root = Path(spec["options"].get("cache_dir") or os.environ.get("FAC_ARENA_CACHE")
                       or "~/.cache/fac_arena").expanduser()
@@ -92,6 +109,9 @@ def run(sim_app, spec: dict, spec_path: Path, *, gui: bool, realtime: bool, exit
         if art is None:
             raise RuntimeError(f"{name}: the imported USD has no articulation root")
         robots.set_self_collision(stage, art, robot["import"]["self_collision"])
+        if robot["import"].get("gravity_compensation"):
+            weightless = robots.set_gravity_compensation(stage, path, robot["import"]["gravity_compensation"])
+            log(f"{name}: gravity compensation on {len(weightless)} links")
         if robot["base"]["type"] != "fixed" and robot["base"]["drive"] == "kinematic":
             robots.bind_frictionless(stage, [path])
         if robot["z_auto"]:
@@ -128,8 +148,21 @@ def run(sim_app, spec: dict, spec_path: Path, *, gui: bool, realtime: bool, exit
         f"(realtime={realtime}, gui={gui}, fabric={SimulationManager.is_fabric_enabled()})")
     print("FAC_ARENA_READY " + json.dumps({"run_id": spec["run_id"], "robots": [r["name"] for r in spec["robots"]]}),
           flush=True)
+    if debug:
+        _debug_drives(groups)
+    if snapshot:
+        from . import snapshot as snap
+
+        t0 = time.time()
+        for path in snap.capture_all(sim_app, spec["hall"], Path(snapshot).expanduser(), robots=spec["robots"]):
+            log(f"snapshot: {path}")
+        log(f"snapshots took {time.time() - t0:.1f}s")
 
     wall0, next_debug = time.time(), 0.0
+    perf_wall, perf_sim, perf_frames = time.time(), timeline.get_current_time(), 0
+    physics_timer = _PhysicsTimer() if perf else None
+    handlers = {"export_layout": lambda: _export_layout(stage, spec, spec_path.parent)}
+    busy = {"update": 0.0, "read": 0.0, "publish": 0.0}
     while sim_app.is_running() and not appmod.STOP.is_set():
         if appmod.orphaned():
             log("the process that started the runner is gone: stopping")
@@ -138,15 +171,36 @@ def run(sim_app, spec: dict, spec_path: Path, *, gui: bool, realtime: bool, exit
         for g in groups:
             g.expire(now)
             g.apply_joint_commands()
+        t0 = time.perf_counter()
         sim_app.update()
+        t1 = time.perf_counter()
         now = timeline.get_current_time()
         ros.publish_clock(now)
+        ros.serve(handlers)
         if timeline.is_playing():
-            states = {id(g): g.read() for g in groups}
+            states = {id(g): g.read(now) for g in groups}  # also updates the IMUs
+            t2 = time.perf_counter()
             ros.publish(now, states)
+            busy["read"] += t2 - t1
+            busy["publish"] += time.perf_counter() - t2
             if debug and now >= next_debug:
                 next_debug = now + 1.0
                 _debug_line(now, groups, states, sensors_of)
+        busy["update"] += t1 - t0
+        perf_frames += 1
+        if perf and time.time() - perf_wall >= perf:
+            wall_dt, sim_dt = time.time() - perf_wall, now - perf_sim
+            if sim_dt >= 0:  # not across a reset
+                per = 1000.0 / perf_frames  # ms per frame
+                drive = sum(g.busy["pre_step"] for g in groups)
+                log(f"PERF rtf={sim_dt / wall_dt:.3f} frame_ms={per * wall_dt:.2f} sim_time={now:.1f} "
+                    f"update_ms={per * busy['update']:.2f} (physics_ms={per * physics_timer.take():.2f} "
+                    f"drive_ms={per * drive:.2f}) read_ms={per * busy['read']:.2f} (incl. IMUs) "
+                    f"publish_ms={per * busy['publish']:.2f}")
+            perf_wall, perf_sim, perf_frames = time.time(), now, 0
+            busy = dict.fromkeys(busy, 0.0)
+            for g in groups:
+                g.busy = dict.fromkeys(g.busy, 0.0)
         if exit_after and time.time() - wall0 > exit_after:
             log(f"--exit-after {exit_after}s reached")
             break
@@ -179,6 +233,66 @@ def _self_filter_lidars(sim_app, stage, timeline, lidars: list) -> None:
         log(f"self filter: {changed} lidar rays restarted outside their robots")
 
 
+def _export_layout(stage, spec: dict, run_dir: Path) -> tuple[bool, str]:
+    """/arena/export_layout: object poses on the stage (moved in the GUI) -> scenario.yaml."""
+    from fac_arena_core import layout
+    from pxr import Usd, UsdGeom
+
+    from .app import log
+
+    current, tilted = {}, []
+    for obj in spec["objects"]:
+        prim = stage.GetPrimAtPath(f"/World/Factory/Objects/{obj['name']}")
+        if not prim:
+            continue
+        m = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        t, x_axis, z_axis = m.ExtractTranslation(), m.GetRow3(0).GetNormalized(), m.GetRow3(2).GetNormalized()
+        if z_axis[2] < math.cos(math.radians(1.0)):
+            tilted.append(obj["name"])
+        current[obj["name"]] = (float(t[0]), float(t[1]), float(t[2]), math.atan2(x_axis[1], x_axis[0]))
+    result = layout.export(spec["inputs"]["scenario"], spec["objects"], current, backup_dir=run_dir)
+    updated = {o["source"]["index"] for o in spec["objects"] if o["name"] in current} if result["updated"] else set()
+    for obj in spec["objects"]:  # the file now holds these poses: a second export only writes newer moves
+        if obj["source"]["index"] in updated and obj["name"] in current:
+            x, y, z, yaw = current[obj["name"]]
+            obj["pose"] = dict(obj["pose"], x=x, y=y, z=z, yaw=yaw)
+    notes = result["problems"] + ([f"tilted (only x, y, z and the heading are kept): {', '.join(tilted)}"]
+                                  if tilted else [])
+    if result["updated"]:
+        msg = (f"wrote {len(result['updated'])} pose(s) to {result['path']}: {', '.join(result['updated'])}"
+               f" (the file before the first export: {result['backup']})")
+    else:
+        msg = "no object moved"
+    if notes:
+        msg += "; " + "; ".join(notes)
+    log(f"export_layout: {msg}")
+    return not result["problems"], msg
+
+
+class _PhysicsTimer:
+    """--perf: wall time from each physics step's pre-step to its post-step callbacks (PhysX simulate,
+    our drive callback, sensors stepped by PhysX such as raycast lidars)."""
+
+    def __init__(self):
+        from isaacsim.core.simulation_manager import SimulationEvent, SimulationManager
+
+        self.total, self._t0 = 0.0, None
+        self._subs = [SimulationManager.register_callback(self._pre, event=SimulationEvent.PHYSICS_PRE_STEP),
+                      SimulationManager.register_callback(self._post, event=SimulationEvent.PHYSICS_POST_STEP)]
+
+    def _pre(self, *_):
+        self._t0 = time.perf_counter()
+
+    def _post(self, *_):
+        if self._t0 is not None:
+            self.total += time.perf_counter() - self._t0
+            self._t0 = None
+
+    def take(self) -> float:
+        total, self.total = self.total, 0.0
+        return total
+
+
 def _debug_line(now: float, groups, states: dict, sensors_of: dict) -> None:
     import math
 
@@ -205,9 +319,35 @@ def _debug_line(now: float, groups, states: dict, sensors_of: dict) -> None:
                     if r is not None:
                         fin = r[np.isfinite(r)]
                         extra += f" scan[min={fin.min() if len(fin) else float('inf'):.2f} n_finite={len(fin)}]"
+            try:  # the three joints furthest from their position targets
+                targets = np.asarray(g.view.get_dof_position_targets().numpy())[g.rows[i]]
+                driven = [k for k, n in enumerate(g.dof_names) if g.joint_target[i].get(n) == "position"]
+                for k in sorted(driven, key=lambda k: -abs(targets[k] - st["joint_pos"][i][k]))[:3]:
+                    extra += f" track[{g.dof_names[k]}: target={targets[k]:+.5f} pos={st['joint_pos'][i][k]:+.5f}]"
+            except Exception:  # noqa: BLE001 -- debug output only
+                pass
             log(f"t={now:6.2f} {name}: xyz={np.round(p, 3).tolist()} rpy_deg="
                 f"{[round(math.degrees(a), 1) for a in (roll, pitch, tf.yaw(st['q'][i]))]} "
                 f"joints={np.round(st['joint_pos'][i], 3).tolist()}{extra}")
+
+
+def _debug_drives(groups) -> None:
+    """The drive parameters PhysX actually uses (per radian / metre), first robot of each group."""
+    import numpy as np
+
+    from .app import log
+
+    for g in groups:
+        try:
+            stiff, damp = (np.asarray(a.numpy())[0] for a in g.view.get_dof_gains())
+            effort = np.asarray(g.view.get_dof_max_efforts().numpy())[0]
+            vel = np.asarray(g.view.get_dof_max_velocities().numpy())[0]
+        except Exception as e:  # noqa: BLE001 -- debug output only
+            log(f"{g.names[0]}: could not read drive parameters: {e}")
+            continue
+        for k, name in enumerate(g.dof_names):
+            log(f"drive {g.names[0]}/{name}: stiffness={stiff[k]:.6g} damping={damp[k]:.6g} "
+                f"max_effort={effort[k]:.6g} max_velocity={vel[k]:.6g}")
 
 
 def _check_joints(groups, spec) -> None:

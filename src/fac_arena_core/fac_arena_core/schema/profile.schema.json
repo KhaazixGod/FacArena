@@ -36,7 +36,9 @@
         "collision": {"enum": ["convex_hull", "convex_decomposition", "bounding_cube", "bounding_sphere"], "default": "convex_hull"},
         "merge_fixed_joints": {"type": "boolean", "default": false},
         "self_collision": {"type": "boolean", "default": false},
-        "link_density": {"type": "number", "exclusiveMinimum": 0, "description": "kg/m^3 for links without inertial data"}
+        "link_density": {"type": "number", "exclusiveMinimum": 0, "description": "kg/m^3 for links without inertial data"},
+        "gravity_compensation": {"type": "array", "items": {"type": "string"}, "default": [],
+                                 "description": "Regexes of link names whose bodies ignore gravity, like an arm whose controller carries its own weight; what it holds still weighs"}
       },
       "additionalProperties": false,
       "default": {}
@@ -49,7 +51,9 @@
         "target": {"enum": ["position", "velocity", "none"], "default": "position"},
         "stiffness": {"type": "number", "minimum": 0, "description": "Nm/rad (revolute) or N/m (prismatic)"},
         "damping": {"type": "number", "minimum": 0, "description": "Nm*s/rad (revolute) or N*s/m (prismatic)"},
-        "max_force": {"type": "number", "exclusiveMinimum": 0}
+        "max_force": {"type": "number", "exclusiveMinimum": 0},
+        "armature": {"type": "number", "minimum": 0,
+                     "description": "Reflected rotor inertia, kg*m^2 (revolute) or kg (prismatic); lets very stiff drives on light links hold their target under load"}
       },
       "required": ["match"],
       "additionalProperties": false
@@ -72,9 +76,9 @@
     },
     "sensor": {
       "type": "object",
-      "properties": {"type": {"enum": ["lidar_2d", "imu"]}},
+      "properties": {"type": {"enum": ["lidar_2d", "imu", "camera"]}},
       "required": ["type"],
-      "oneOf": [{"$ref": "#/$defs/lidar_2d"}, {"$ref": "#/$defs/imu"}]
+      "oneOf": [{"$ref": "#/$defs/lidar_2d"}, {"$ref": "#/$defs/imu"}, {"$ref": "#/$defs/camera"}]
     },
     "lidar_2d": {
       "type": "object",
@@ -106,6 +110,27 @@
       "required": ["type", "link"],
       "additionalProperties": false
     },
+    "camera": {
+      "type": "object",
+      "description": "Rendered RGB(-D) camera (RTX): about 5 ms per frame each; see docs/phase2-notes.md for the budget",
+      "properties": {
+        "type": {"const": "camera"},
+        "name": {"$ref": "common.schema.json#/$defs/name", "default": "camera"},
+        "link": {"type": "string", "description": "URDF optical frame (z forward, x right, y down): the camera pose and the images' frame_id"},
+        "topic": {"type": "string", "description": "Prefix of <topic>/image_raw, <topic>/camera_info and <topic>/depth/image_raw; default camera/<name>"},
+        "width": {"type": "integer", "minimum": 16, "maximum": 4096, "default": 640},
+        "height": {"type": "integer", "minimum": 16, "maximum": 4096, "default": 480},
+        "hfov_deg": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 180, "default": 87.0},
+        "hz": {"type": "number", "exclusiveMinimum": 0, "maximum": 60, "default": 15,
+               "description": "Every Nth rendered frame is published (60 Hz sim time): 60, 30, 20, 15, 12, 10, ..."},
+        "depth": {"type": "boolean", "default": false, "description": "Also publish <topic>/depth/image_raw (32FC1, metres) from the same render"},
+        "range": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 2, "maxItems": 2,
+                  "default": [0.05, 100.0], "description": "Near and far clipping distances, metres"},
+        "enabled": {"type": "boolean", "default": true, "description": "false: declared but not rendered (free); turn it on per robot with overrides"}
+      },
+      "required": ["type", "link"],
+      "additionalProperties": false
+    },
     "ros": {
       "type": "object",
       "properties": {
@@ -113,7 +138,27 @@
         "cmd_vel_type": {"enum": ["twist", "twist_stamped"], "default": "twist"},
         "odom": {"type": "boolean", "default": true},
         "joint_states_hz": {"type": "number", "exclusiveMinimum": 0, "default": 60},
-        "odom_hz": {"type": "number", "exclusiveMinimum": 0, "default": 50}
+        "odom_hz": {"type": "number", "exclusiveMinimum": 0, "default": 50},
+        "ros2_control": {
+          "type": "object",
+          "description": "Used with control: ros2_control. The arena adds a topic_based_ros2_control <ros2_control> block (on /<name>/sim/joint_command and /<name>/sim/joint_states) to the robot_description and starts /<name>/controller_manager with joint_state_broadcaster and these controllers",
+          "properties": {
+            "update_rate": {"type": "integer", "minimum": 1, "default": 100, "description": "controller_manager loop rate, Hz"},
+            "joints": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "Regexes of the joints under ros2_control. Omitted: every joint with a position target (mimic joints never)"},
+            "controllers": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "object",
+                "properties": {"type": {"type": "string", "description": "Controller plugin, e.g. joint_trajectory_controller/JointTrajectoryController"}},
+                "required": ["type"]
+              },
+              "description": "Controller name -> {type: <plugin>, its parameters}. All are loaded and activated"
+            }
+          },
+          "required": ["controllers"],
+          "additionalProperties": false
+        }
       },
       "additionalProperties": false,
       "default": {}

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../../src/fac_arena_core/fac_arena_core/schema/scenario.schema.json
+# Integration test of USD objects (test/integration/run_usd_props.sh): amr_1's front lidar is at
+# (3.3932, 5.0, ~0.26); each prop stands at a known bearing and distance from it, turned so that a
+# face of its bounding box is square to the ray (yaw = bearing). check_usd_props.py compares the scan
+# at each bearing with the distance to that face, computed from the compiled footprints.
+name: usd_props
+description: "Lidar sees NVIDIA props with and without their own colliders, file: USD (cm, Y up) and OBJ assets, and a dynamic carton."
+hall:
+  size: [12, 10]
+  height: 4
+  floor: {lanes: false}
+  lighting: industrial
+physics:
+  hz: 120
+objects:
+  # bearing 0, 2.6 m: round, own collider
+  - {name: barrel, asset: "nvidia:barrel", pose: {x: 5.9932, y: 5.0}}
+  # bearing +40, 2.4 m: box-like cabinet, own collider
+  - {name: fuse_box, asset: "nvidia:fuse_box", pose: {x: 5.2317, y: 6.5427, yaw_deg: 40}}
+  # bearing -40, 2.4 m: OBJ converted with omni.kit.asset_converter, no colliders -> triangle mesh
+  - {name: obj_cube, asset: "file:assets/cube.obj", pose: {x: 5.2317, y: 3.4573, yaw_deg: -40}}
+  # bearing +90, 2.0 m: USD in centimetres with Y up, a Cube gprim (no mesh) -> 0.4 x 0.6 x 1.0 m
+  - {name: usda_box, asset: "file:assets/box_cm_yup.usda", pose: {x: 3.3932, y: 7.0, yaw_deg: 90}}
+  # bearing -90, 2.0 m: dynamic, dropped from 0.3 m; it must land on the floor and stay in place
+  - {name: loose_carton, asset: "nvidia:cardbox_a", pose: {x: 3.3932, y: 3.0, z: 0.3, yaw_deg: -90}, physics: dynamic}
+  # bearing +65, 3.0 m: no colliders of its own -> triangle mesh; an open frame, so the ray may hit anywhere inside it
+  - {name: dolly, asset: "nvidia:dolly", pose: {x: 4.6611, y: 7.7189, yaw_deg: 65}}

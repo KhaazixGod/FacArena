@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../fac_arena_core/fac_arena_core/schema/scenario.schema.json
+# Sample assembly cell to exercise the framework (fenced cell, two arms, parts supply); not a benchmark scenario.
+name: assembly_cell_demo
+description: >
+  20 x 15 m assembly area. An 8 x 7 m fenced cell with a 2 m entry on its south side holds a fixture table between two
+  SO-101 arms on pedestals. Outside: parts shelves with KLT bins on the west wall, a kitting bench, a charger on the
+  east wall, and room for a mobile manipulator to bring parts into the cell.
+hall:
+  size: [20, 15]
+  height: 6
+  floor: {lanes: true}
+  lighting: industrial
+physics:
+  hz: 120
+spawn_points:
+  - {name: dock_1, pose: {x: 18.75, y: 2.0, yaw_deg: 180}}
+  - {name: cell_entry, pose: {x: 10.0, y: 2.6, yaw_deg: 90}}
+  - {name: east_bay, pose: {x: 16.5, y: 7.5, yaw_deg: 180}}
+  - {name: parts_aisle, pose: {x: 3.0, y: 7.0, yaw_deg: 90}}
+zones:
+  - {name: cell, type: area, polygon: [[6, 4], [14, 4], [14, 11], [6, 11]]}
+  - {name: arm_reach, type: keepout, polygon: [[8.4, 6.7], [11.6, 6.7], [11.6, 8.3], [8.4, 8.3]]}
+  - {name: parts_storage, type: area, polygon: [[0.3, 2.5], [2.2, 2.5], [2.2, 12.5], [0.3, 12.5]]}
+  - {name: kitting, type: area, polygon: [[3, 0.8], [5, 0.8], [5, 3.2], [3, 3.2]]}
+objects:
+  # the cell: fences with a 2 m gap in the south side (x 9 .. 11)
+  - {name: fence_north, asset: "builtin:fence", pose: {x: 10.0, y: 11.0}, params: {length: 8.0}}
+  - {name: fence_west, asset: "builtin:fence", pose: {x: 6.0, y: 7.5, yaw_deg: 90}, params: {length: 7.0}}
+  - {name: fence_east, asset: "builtin:fence", pose: {x: 14.0, y: 7.5, yaw_deg: 90}, params: {length: 7.0}}
+  - {name: fence_south_w, asset: "builtin:fence", pose: {x: 7.5, y: 4.0}, params: {length: 3.0}}
+  - {name: fence_south_e, asset: "builtin:fence", pose: {x: 12.5, y: 4.0}, params: {length: 3.0}}
+  # fixture table in the middle, an arm pedestal on each side (arms stand on them at z = 0.8)
+  - {name: fixture_table, asset: "builtin:table", pose: {x: 10.0, y: 7.5}, params: {size: [1.2, 0.8, 0.8]}}
+  - {name: pedestal_w, asset: "builtin:workbench", pose: {x: 8.95, y: 7.5}, params: {size: [0.5, 0.5, 0.8], tool_wall: false}}
+  - {name: pedestal_e, asset: "builtin:workbench", pose: {x: 11.05, y: 7.5}, params: {size: [0.5, 0.5, 0.8], tool_wall: false}}
+  - {name: fixture_bin, asset: "nvidia:klt_bin", pose: {x: 9.75, y: 7.5, z: 0.8}, array: {count: [2, 1], step: [0.5, 0]}}
+  - {name: cell_shelf, asset: "builtin:shelf", pose: {x: 10.0, y: 10.4}, params: {length: 1.8, depth: 0.5, height: 1.6, levels: 3}}
+
+  # parts storage on the west wall: shelves (long side along y) with KLT bins on the middle level
+  - {name: parts_shelf, asset: "builtin:shelf", pose: {x: 1.0, y: 4.0, yaw_deg: 90}, array: {count: [3, 1], step: [3.0, 0]}}
+  - {name: parts_bin, asset: "nvidia:klt_bin", pose: {x: 1.0, y: 3.3, z: 0.7325, yaw_deg: 90}, array: {count: [6, 1], step: [0.28, 0]}}
+  - {name: parts_bin_b, asset: "nvidia:klt_bin", pose: {x: 1.0, y: 6.3, z: 0.7325, yaw_deg: 90}, array: {count: [6, 1], step: [0.28, 0]}}
+  - {name: parts_bin_c, asset: "nvidia:klt_bin", pose: {x: 1.0, y: 9.3, z: 0.7325, yaw_deg: 90}, array: {count: [6, 1], step: [0.28, 0]}}
+  - {name: kitting_bench, asset: "builtin:workbench", pose: {x: 4.0, y: 2.0, yaw_deg: 90}, params: {size: [1.6, 0.8, 0.9]}}
+  - {name: kit_crate, asset: "nvidia:crate_b", pose: {x: 4.6, y: 5.0}, array: {count: [1, 2], step: [0, 0.65]}}
+
+  - {name: charger, asset: "builtin:charger", pose: {x: 19.85, y: 2.0, yaw_deg: 180}}
+  - {name: extinguisher, asset: "nvidia:fire_extinguisher", pose: {x: 19.99, y: 12.0, z: 1.2, yaw_deg: 180}, params: {origin: asset}}

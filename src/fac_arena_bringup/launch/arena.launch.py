@@ -21,13 +21,16 @@ from launch_ros.actions import Node
 
 ARGS = [
     ("scenario", "empty_hall", "scenario name (see `fac-arena list`), scenario folder or scenario.yaml"),
-    ("robots", "", "robots.yaml with the start poses; empty = robots.yaml next to the scenario"),
+    ("robots", "", "robots file with the start poses: a path, or a file name beside the scenario "
+                "(robots_8.yaml); empty = robots.yaml next to the scenario"),
     ("gui", "false", "open the Isaac Sim window (headless otherwise)"),
     ("rviz", "false", "open RViz"),
     ("rviz_robot", "", "tf_mode namespaced: the robot RViz shows (default: the first one)"),
     ("tf_mode", "namespaced", "namespaced: /<robot>/tf with plain frames (Nav2 multi-robot) | "
                               "prefixed: global /tf with <robot>/<frame>, one RViz for all robots"),
     ("realtime", "true", "hold the sim to real time; false runs as fast as it can"),
+    ("sync_assets", "true", "download and measure missing nvidia:/file: assets before Isaac starts "
+                            "(false: fail instead; see `fac-arena assets sync`)"),
     ("isaac_python", os.environ.get("ISAAC_PYTHON", "~/env_isaac/bin/python3"), "Isaac Sim Python interpreter"),
     ("runner_args", "", "extra fac_arena_sim.runner arguments, e.g. --debug"),
 ]
@@ -55,7 +58,8 @@ def _setup(context):
 
     gui, rviz, realtime, tf_mode = _flag(arg("gui")), _flag(arg("rviz")), _flag(arg("realtime")), arg("tf_mode")
     try:
-        run_dir, spec = compile_run(arg("scenario"), arg("robots") or None, tf_mode=tf_mode, realtime=realtime, gui=gui)
+        run_dir, spec = compile_run(arg("scenario"), arg("robots") or None, tf_mode=tf_mode, realtime=realtime, gui=gui,
+                                    sync_assets=_flag(arg("sync_assets")))
     except CompileError as e:
         raise ArenaLaunchError("scenario/robots files are not valid -- Isaac Sim was not started\n" + e.report()) from None
     isaac_python = os.path.expanduser(arg("isaac_python"))
@@ -78,9 +82,12 @@ def _setup(context):
 
     robot_launch = Path(get_package_share_directory("fac_arena_bringup")) / "launch" / "robot.launch.py"
     for robot in spec["robots"]:
-        actions.append(IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(str(robot_launch)),
-            launch_arguments={"name": robot["name"], "urdf": robot["urdf"]["ros"], "tf_mode": tf_mode}.items()))
+        args = {"name": robot["name"], "urdf": robot["urdf"]["ros"], "tf_mode": tf_mode}
+        rc = robot["ros"].get("ros2_control")
+        if rc:
+            args.update({"controllers": rc["params_file"], "controller_names": ",".join(rc["controllers"])})
+        actions.append(IncludeLaunchDescription(PythonLaunchDescriptionSource(str(robot_launch)),
+                                                launch_arguments=args.items()))
 
     if rviz:
         try:

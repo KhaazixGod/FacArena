@@ -3,6 +3,9 @@
 Kinematic bases (Phase 0, spikes a/b/d): the planar velocity of the base is written every
 physics step from the latest cmd_vel; wheels are frictionless so they do not fight it.
 
+Per-step and per-frame work goes straight to the PhysX tensor view and is vectorised over the
+robots of a group (Phase 2: 8 robots went from ~4.4 to well under 1 ms/frame for drive + IMU).
+
 The articulation's root *body* is not always the URDF root link: a massless base_link
 becomes a plain Xform and its first child (e.g. chassis_link) the root body. Every robot
 therefore carries the static root-body -> base-link transform, measured on the stage
@@ -12,6 +15,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 
 import numpy as np
 
@@ -55,8 +59,18 @@ class Group:
         self.cmd_time = np.full(len(robots), -1e9)
         self.pending: dict[int, dict[str, tuple[str, float]]] = {}  # robot -> joint -> (kind, value)
         self.steps = 0
+        self.busy = {"pre_step": 0.0}  # seconds spent in the physics step callback (--perf)
         self.imus: list = []
-        self._sub = self._imu_sub = None
+        self._imu_t: float | None = None  # sim time of the last IMU update
+        p_rb = np.array([p for p, _ in root_to_base], dtype=float).reshape(-1, 3)
+        q_rb = np.array([q for _, q in root_to_base], dtype=float).reshape(-1, 4)
+        self._p_rb, self._q_rb = p_rb, q_rb
+        kin = np.flatnonzero(self.kinematic)
+        self._kin = kin  # robot indices with a kinematic base
+        self._kin_rows = self.rows[kin]
+        self._kin_p_rb, self._kin_q_rb = p_rb[kin], q_rb[kin]
+        self._kin_rows_wp = None  # warp index array, made on the first step (needs the device)
+        self._sub = None
         if any(self.kinematic):
             self._sub = SimulationManager.register_callback(self._pre_step, event=SimulationEvent.PHYSICS_PRE_STEP)
 
@@ -129,26 +143,37 @@ class Group:
     def _pre_step(self, dt, context):  # noqa: ARG002
         if not self.valid():
             return
-        self.steps += 1
-        _, quat = self.view.get_world_poses()
-        quat = quat.numpy()
-        lin, ang = self.view.get_velocities()
-        lin, ang = lin.numpy().copy(), ang.numpy().copy()
-        with self.lock:
-            cmd = self.cmd.copy()
-        for i, kinematic in enumerate(self.kinematic):
-            if not kinematic:
-                continue
-            row = self.rows[i]
-            p_rb, q_rb = self.root_to_base[i]
-            lin[row, 0], lin[row, 1], ang[row, 2] = tf.kinematic_root_twist(quat[row], p_rb, q_rb, *cmd[i])
-        self.view.set_velocities(lin, ang)
+        t0 = time.perf_counter()
+        try:
+            self._drive_step()
+        finally:
+            self.busy["pre_step"] += time.perf_counter() - t0
 
-    # ------------------------------------------------------------ IMUs (fed every physics step)
+    def _backend(self):
+        """The PhysX tensor ArticulationView (xyzw quaternions; isaacsim.core.experimental wraps it)."""
+        return self.view._physics_articulation_view
+
+    def _drive_step(self) -> None:
+        import warp as wp
+
+        self.steps += 1
+        backend = self._backend()
+        poses = backend.get_root_transforms()  # (n, 7): position, quaternion xyzw (world)
+        vel = backend.get_root_velocities()  # (n, 6): linear, angular (world)
+        if self._kin_rows_wp is None:
+            self._kin_rows_wp = wp.array(self._kin_rows.astype(np.int32), dtype=wp.int32, device=vel.device)
+        q_root = tf.wxyz_from_xyzw(poses.numpy()[self._kin_rows, 3:7])
+        v = np.array(vel.numpy(), dtype=np.float32)
+        with self.lock:
+            cmd = self.cmd[self._kin]
+        twist = tf.kinematic_root_twist_n(q_root, self._kin_p_rb, self._kin_q_rb, cmd)
+        v[self._kin_rows, 0], v[self._kin_rows, 1], v[self._kin_rows, 5] = twist[:, 0], twist[:, 1], twist[:, 2]
+        backend.set_root_velocities(wp.from_numpy(v, dtype=wp.float32, device=vel.device), self._kin_rows_wp)
+
+    # ------------------------------------------------------------ IMUs (updated once per frame in read())
 
     def attach_imus(self, stage, imus_of: dict[int, list]) -> None:
         """Bind sensors.Imu objects to articulation links: robot index -> list of Imu."""
-        from isaacsim.core.simulation_manager import SimulationEvent, SimulationManager
         from pxr import Usd, UsdGeom
 
         cache = UsdGeom.XformCache(Usd.TimeCode.Default())
@@ -164,49 +189,53 @@ class Group:
                 offset = tf.relative(*tf.from_gf_matrix(cache.GetLocalToWorldTransform(stage.GetPrimAtPath(path))),
                                      *tf.from_gf_matrix(cache.GetLocalToWorldTransform(stage.GetPrimAtPath(imu.path))))
                 self.imus.append((i, links.index(path), offset, imu))
-        if self.imus:
-            self._imu_sub = SimulationManager.register_callback(self._post_step, event=SimulationEvent.PHYSICS_POST_STEP)
+        self._imu_rows = np.array([self.rows[i] for i, *_ in self.imus], dtype=int)
+        self._imu_links = np.array([link for _, link, *_ in self.imus], dtype=int)
+        self._imu_p_off = np.array([p for _, _, (p, _), _ in self.imus], dtype=float).reshape(-1, 3)
+        self._imu_q_off = np.array([q for _, _, (_, q), _ in self.imus], dtype=float).reshape(-1, 4)
+        self._imu_objs = [imu for *_, imu in self.imus]
 
-    def _post_step(self, dt, context):  # noqa: ARG002
-        if not self.valid():
-            for *_, imu in self.imus:
-                imu.reset()
-            return
-        backend = getattr(self.view, "_physics_articulation_view", None)
-        if backend is None:
-            return
+    def _update_imus(self, backend, now: float) -> None:
+        if self._imu_t is not None:
+            if now < self._imu_t - 1e-9:  # the clock went back (reset): start over
+                for imu in self._imu_objs:
+                    imu.reset()
+                self._imu_t = None
+            elif now <= self._imu_t + 1e-9:
+                return  # paused: the physics state has not changed
+        dt = now - self._imu_t if self._imu_t is not None else 0.0
         n = len(self.view.paths)
-        transforms = np.asarray(backend.get_link_transforms().numpy()).reshape(n, -1, 7)
-        velocities = np.asarray(backend.get_link_velocities().numpy()).reshape(n, -1, 6)
-        for i, link, (p_off, q_off), imu in self.imus:
-            row = self.rows[i]
-            t, v = transforms[row, link], velocities[row, link]
-            q_link = np.array([t[6], t[3], t[4], t[5]])  # tensors give xyzw
-            w = v[3:].astype(float)
-            v_mount = v[:3].astype(float) + np.cross(w, tf.rotate(q_link, p_off))
-            imu.update(tf.qnorm(tf.qmul(q_link, q_off)), v_mount, w, float(dt))
+        links = (self._imu_rows, self._imu_links)
+        t = np.asarray(backend.get_link_transforms().numpy()).reshape(n, -1, 7)[links]  # (k, 7), xyzw
+        v = np.asarray(backend.get_link_velocities().numpy()).reshape(n, -1, 6)[links]  # (k, 6), world
+        q_link, w = tf.wxyz_from_xyzw(t[:, 3:7]), v[:, 3:].astype(float)
+        v_mount = v[:, :3].astype(float) + np.cross(w, tf.rotate_n(q_link, self._imu_p_off))
+        type(self._imu_objs[0]).update_all(self._imu_objs, tf.qmul_n(q_link, self._imu_q_off), v_mount, w, dt)
+        self._imu_t = now
 
-    def read(self) -> dict | None:
-        """Base-link poses (world, wxyz) and twists (world), joint states; None while physics restarts."""
+    def read(self, now: float | None = None) -> dict | None:
+        """Base-link poses (world, wxyz) and twists (world), joint states; None while physics restarts.
+
+        With `now` (sim time) the group's IMUs are updated too."""
         if not self.valid():
+            for imu in getattr(self, "_imu_objs", []):
+                imu.reset()
+            self._imu_t = None
             return None
-        pos, quat = self.view.get_world_poses()
-        lin, ang = self.view.get_velocities()
-        pos, quat, lin, ang = pos.numpy(), quat.numpy(), lin.numpy(), ang.numpy()
-        q, qd = self.view.get_dof_positions().numpy(), self.view.get_dof_velocities().numpy()
-        out = {"p": [], "q": [], "v": [], "w": [], "joint_pos": [], "joint_vel": []}
-        for i, row in enumerate(self.rows):
-            p_rb, q_rb = self.root_to_base[i]
-            p, qq = tf.compose(pos[row], quat[row], p_rb, q_rb)
-            w = ang[row].astype(float)
-            v = lin[row].astype(float) + np.cross(w, tf.rotate(quat[row], p_rb))
-            out["p"].append(p)
-            out["q"].append(qq)
-            out["v"].append(v)
-            out["w"].append(w)
-            out["joint_pos"].append(q[row].astype(float))
-            out["joint_vel"].append(qd[row].astype(float))
-        return out
+        backend = self._backend()
+        poses = np.asarray(backend.get_root_transforms().numpy())[self.rows]  # robot order
+        vel = np.asarray(backend.get_root_velocities().numpy())[self.rows]
+        quat = tf.wxyz_from_xyzw(poses[:, 3:7])
+        w = vel[:, 3:].astype(float)
+        p = poses[:, :3].astype(float) + tf.rotate_n(quat, self._p_rb)
+        v = vel[:, :3].astype(float) + np.cross(w, tf.rotate_n(quat, self._p_rb))
+        q = tf.qnorm_n(tf.qmul_n(quat, self._q_rb))
+        dof_pos = np.asarray(backend.get_dof_positions().numpy())[self.rows].astype(float)
+        dof_vel = np.asarray(backend.get_dof_velocities().numpy())[self.rows].astype(float)
+        if self.imus and now is not None:
+            self._update_imus(backend, now)
+        return {"p": list(p), "q": list(q), "v": list(v), "w": list(w),
+                "joint_pos": list(dof_pos), "joint_vel": list(dof_vel)}
 
 
 def root_to_base(stage, root_body_path: str, base_link_path: str | None) -> tuple[np.ndarray, np.ndarray]:

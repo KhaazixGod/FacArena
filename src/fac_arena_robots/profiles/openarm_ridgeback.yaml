@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../fac_arena_core/fac_arena_core/schema/profile.schema.json
+# OpenArm v2.0 (bimanual, pinch grippers) on a Clearpath Ridgeback with a vertical lift: a mobile manipulator.
+# The base drives kinematically from /<name>/cmd_vel; lift, arms and grippers take position targets on
+# /<name>/joint_command. Gains and cameras follow openarm_ridgeback_sim/config/sim.yaml (converted to SI
+# per-radian units: 10000 Nm/deg = 572958 Nm/rad).
+description:
+  path: ~/Projects/openarm_ridgeback_ws/src/openarm_ridgeback_description
+  entry: urdf/openarm_ridgeback.urdf.xacro
+  xacro_args:
+    mecanum_rollers: "false"  # the kinematic drive moves the base; 60 roller links would only cost physics time
+  env:
+    RIDGEBACK_FRONT_HOKUYO_LASER: "1"
+  search_paths: [~/Projects/openarm_ridgeback_ws/src]
+import:
+  fix_base: false
+  collision: convex_decomposition  # the front laser sits in a recess of the chassis (see ridgeback.yaml)
+  self_collision: false
+  # the arms' controllers carry their own weight on the real robot; without this the stiff drives
+  # still sag 1-3 mrad (TGS solver, 32 position iterations) and the lift 4 mm
+  gravity_compensation: ["^openarm_"]
+joints:
+  - {match: "_wheel$", target: none}
+  - {match: "_rocker$", target: none}
+  - {match: "^openarm_body_z_joint$", target: position, stiffness: 50000.0, damping: 3000.0, max_force: 1000.0}
+  # armature 0.01 kg*m^2 as in sim.yaml: keeps these stiff drives stable on the light wrist and finger links
+  - {match: "^openarm_(left|right)_joint[1-7]$", target: position, stiffness: 572958.0, damping: 57296.0, max_force: 100000.0, armature: 0.01}
+  # pinch fingers are revolute; finger_joint2 follows finger_joint1 through its URDF <mimic>, so it gets no drive
+  - {match: "^openarm_(left|right)_finger_joint1$", target: position, stiffness: 572958.0, damping: 57296.0, max_force: 100000.0, armature: 0.01}
+base:
+  type: mecanum
+  drive: kinematic
+  wheels: [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
+  wheel_radius: 0.0759
+  max_linear: 1.1
+  max_angular: 2.0
+sensors:
+  - {type: lidar_2d, link: front_laser, topic: scan, hz: 10, fov_deg: 270, rays: 270, range: [0.06, 20.0]}
+  - {type: imu, link: imu_link, topic: imu}
+  # RGB cameras of the description (87 deg like sim.yaml). Cameras render on every frame: the first costs
+  # ~10-13 ms, each further one ~5-9 ms (docs/phase2-notes.md), so only the chest camera is on. Enable a
+  # wrist camera per robot with overrides: {sensors: [...]} and raise the scenario's budget.rendered_sensors
+  - {type: camera, name: chest, link: openarm_chest_camera_optical_frame, width: 640, height: 480, hfov_deg: 87, hz: 15}
+  - {type: camera, name: left_wrist, link: openarm_left_wrist_camera_optical_frame, hfov_deg: 87, hz: 15, enabled: false}
+  - {type: camera, name: right_wrist, link: openarm_right_wrist_camera_optical_frame, hfov_deg: 87, hz: 15, enabled: false}
+ros:
+  control: cmd_vel
+  odom: true
+footprint:
+  box: [0.96, 0.79]

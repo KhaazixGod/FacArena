@@ -42,7 +42,20 @@
       "properties": {
         "hz": {"type": "number", "minimum": 30, "maximum": 1000, "default": 120},
         "solver": {"enum": ["TGS", "PGS"], "default": "TGS"},
-        "deterministic": {"type": "boolean", "default": false}
+        "deterministic": {"type": "boolean", "default": false,
+                          "description": "Enhanced determinism (CPU PhysX): the same inputs give the same run."},
+        "device": {"enum": ["cpu", "gpu"], "default": "cpu",
+                   "description": "PhysX on the CPU (default) or the GPU. For a hall with a few robots and props the CPU is ~5 ms per frame faster (GPU dynamics pay a fixed sync cost every step); the GPU pays off with hundreds of dynamic bodies. deterministic: true needs cpu."}
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "budget": {
+      "type": "object",
+      "description": "Run-time budget the validator checks the robots against (a warning, not an error).",
+      "properties": {
+        "rendered_sensors": {"type": "integer", "minimum": 0, "default": 1,
+                             "description": "Cameras and RTX lidars that may be on. Each renders on every frame whatever its rate: on an RTX 3070 Ti the first adds ~10-13 ms per frame, each further one ~5-9 ms (resolution barely matters). 8 AMRs with raycast lidars take ~12 ms per frame on their own."}
       },
       "additionalProperties": false,
       "default": {}
@@ -90,10 +103,10 @@
         "asset": {
           "type": "string",
           "pattern": "^(builtin|nvidia|file):.+$",
-          "description": "builtin:<box|pallet|rack|table>; nvidia:<path under Assets/Isaac/6.0> and file:<usd> come in Phase 2"
+          "description": "builtin:<box|pallet|rack|table|workbench|shelf|fence|cnc|charger|conveyor>; nvidia:<short name from fac_arena_core/data/nvidia_assets.yaml, or a USD path under the Isaac 6.0 asset root>; file:<USD or OBJ/FBX/glTF/GLB/STL, relative to this scenario file>"
         },
         "pose": {"$ref": "common.schema.json#/$defs/pose"},
-        "params": {"type": "object", "description": "Asset parameters, e.g. {size: [1, 1, 1]} for builtin:box", "default": {}},
+        "params": {"type": "object", "description": "Asset parameters, e.g. {size: [1, 1, 1]} for builtin:box. nvidia:/file: assets take scale (default 1), origin (center: bounding-box centre on the pose, bottom on the floor | asset: the asset origin), collision (auto|mesh|convex_hull|convex_decomposition|box) and mass (kg, for physics: dynamic)", "default": {}},
         "array": {
           "type": "object",
           "description": "Repeat the object on a grid in its own frame.",

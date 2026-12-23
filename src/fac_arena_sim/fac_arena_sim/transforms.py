@@ -88,3 +88,60 @@ def kinematic_root_twist(q_root, p_rb, q_rb, vx: float, vy: float, wz: float) ->
     bx, by = c * vx - s * vy, s * vx + c * vy
     r = -rotate(q_root, p_rb)
     return bx - wz * r[1], by + wz * r[0], wz
+
+
+# ------------------------------------------------------------------ batched: rows of (N, 4) / (N, 3)
+# The runner calls these once per physics step or frame for all robots of a group, so the cost
+# does not grow with a Python loop over robots (Phase 2 perf work).
+
+def qmul_n(a, b) -> np.ndarray:
+    """Row-wise qmul of (N, 4) quaternion arrays."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    w1, x1, y1, z1 = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+    w2, x2, y2, z2 = b[..., 0], b[..., 1], b[..., 2], b[..., 3]
+    return np.stack([w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
+                     w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+                     w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+                     w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2], axis=-1)
+
+
+def qconj_n(q) -> np.ndarray:
+    q = np.array(q, dtype=float)
+    q[..., 1:] *= -1.0
+    return q
+
+
+def qnorm_n(q) -> np.ndarray:
+    q = np.asarray(q, dtype=float)
+    n = np.linalg.norm(q, axis=-1, keepdims=True)
+    return np.where(n > 0, q / np.where(n > 0, n, 1.0), np.array([1.0, 0.0, 0.0, 0.0]))
+
+
+def rotate_n(q, v) -> np.ndarray:
+    """Row-wise: (N, 3) vectors rotated by unit (N, 4) quaternions."""
+    q, v = np.asarray(q, dtype=float), np.asarray(v, dtype=float)
+    u, w = q[..., 1:], q[..., :1]
+    t = 2.0 * np.cross(u, v)
+    return v + w * t + np.cross(u, t)
+
+
+def yaw_n(q) -> np.ndarray:
+    q = np.asarray(q, dtype=float)
+    w, x, y, z = q[..., 0], q[..., 1], q[..., 2], q[..., 3]
+    return np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+
+def wxyz_from_xyzw(q) -> np.ndarray:
+    """PhysX tensors give quaternions as x, y, z, w."""
+    return np.asarray(q, dtype=float)[..., [3, 0, 1, 2]]
+
+
+def kinematic_root_twist_n(q_root, p_rb, q_rb, cmd) -> np.ndarray:
+    """Row-wise kinematic_root_twist: (N, 3) world (vx, vy, wz) for (N, 3) base-frame commands."""
+    cmd = np.asarray(cmd, dtype=float)
+    heading = yaw_n(qmul_n(q_root, q_rb))
+    c, s = np.cos(heading), np.sin(heading)
+    vx, vy, wz = cmd[:, 0], cmd[:, 1], cmd[:, 2]
+    bx, by = c * vx - s * vy, s * vx + c * vy
+    r = -rotate_n(q_root, p_rb)
+    return np.stack([bx - wz * r[:, 1], by + wz * r[:, 0], wz], axis=1)

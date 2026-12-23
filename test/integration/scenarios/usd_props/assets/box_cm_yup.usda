@@ -1,0 +1,21 @@
+#usda 1.0
+(
+    defaultPrim = "Box"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+# 40 cm wide (X), 100 cm tall (Y = up), 60 cm deep (Z), standing on its origin: in the arena it must
+# measure 0.4 x 0.6 m with a height of 1.0 m. A Cube gprim, no mesh and no collider.
+def Xform "Box"
+{
+    def Cube "Geom"
+    {
+        double size = 1
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+        double3 xformOp:translate = (0, 50, 0)
+        float3 xformOp:scale = (40, 100, 60)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+}

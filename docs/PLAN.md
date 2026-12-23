@@ -187,7 +187,7 @@ objects:
   - (c) Tải và cache props NVIDIA từ asset root (S3 `…/Assets/Isaac/6.0`) có ổn không?
   - (d) 8 ridgeback có RTX lidar thì tốn bao nhiêu VRAM, RTF đạt bao nhiêu?
 
-**Phase 1: MVP, spawn robot từ YAML vào xưởng** — *xong 2026-12-23, chờ duyệt; ghi chú và kết quả test trong `docs/phase1-notes.md`*
+**Phase 1: MVP, spawn robot từ YAML vào xưởng** — *xong và đã duyệt 2026-12-23; ghi chú và kết quả test trong `docs/phase1-notes.md`*
 - `fac_arena_core`:
   - Schema, loader, description resolver, compile, lệnh `fac-arena validate`.
   - Validation: pose nằm trong hall, footprint không chồng lên object hay robot khác, spawn_point có tồn tại, tên không trùng.
@@ -206,7 +206,7 @@ objects:
   - RViz hiển thị TF và scan của từng namespace.
   - YAML sai bị báo lỗi trước khi Isaac khởi động.
 
-**Phase 2: Nội dung nhà máy và scale lên 8 robot**
+**Phase 2: Nội dung nhà máy và scale lên 8 robot** — *đang làm: xong phần không cần gói apt, ros2_control đã chuẩn bị; MoveIt và Nav2 chờ cài gói. Ghi chú trong `docs/phase2-notes.md`*
 - Asset catalog lấy từ 3 nguồn:
   - Builtin parametric: kệ pallet, bàn làm việc, hàng rào an toàn, khối máy CNC, trạm sạc, băng tải tĩnh.
   - Props NVIDIA (pallet, thùng, xe nâng…) lấy về qua `fac-arena assets sync` rồi cache local.
@@ -214,8 +214,8 @@ objects:
 - Catalog lưu footprint 2D của từng asset (tính lúc sync), dùng cho validate và preview.
 - 3 scenario mẫu để kiểm chứng framework: `logistics_demo`, `production_line_demo`, `assembly_cell_demo`.
 - Profile `openarm_ridgeback` (mobile manipulator), ros2_control cho tay máy, sensor camera.
-- Ví dụ Nav2 multi-robot và MoveIt để kiểm chứng interface. Đây chỉ là ví dụ, arena không phụ thuộc vào chúng. Nav2 dùng slam_toolbox hoặc map tự vẽ, vì auto-map đang nằm ở backlog.
-- Đặt ngân sách sensor, đo hiệu năng 8 robot trên 50×30 m và ghi số liệu vào docs.
+- Ví dụ Nav2 multi-robot và MoveIt để kiểm chứng interface. Đây chỉ là ví dụ, arena không phụ thuộc vào chúng. Nav2 dùng slam_toolbox, còn ví dụ MoveIt dùng so101 *(chốt khi bắt đầu Phase 2; auto-map vẫn nằm ở backlog)*.
+- Đặt ngân sách sensor, đo hiệu năng 8 robot trên 50×30 m và ghi số liệu vào docs. *Kết quả: 8 AMR đạt RTF 1.39. Physics mặc định chạy CPU, vì GPU dynamics tốn thêm khoảng 5 ms/frame. Lidar raycast chỉ bắn tia khi sắp tới lượt scan. Camera render ở mọi frame (khoảng 10–13 ms/frame cho camera đầu tiên), nên scenario có `budget.rendered_sensors`.*
 - *[đã duyệt]* Preview/editor:
   - `fac-arena preview` vẽ PNG nhìn từ trên xuống (object, zone, spawn point, footprint), không cần mở Isaac.
   - Kéo object trong GUI Isaac rồi gọi service `/arena/export_layout` để ghi pose ngược lại vào `scenario.yaml`.

@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=../../../fac_arena_core/fac_arena_core/schema/scenario.schema.json
+# Sample warehouse to exercise the framework (racks, NVIDIA props, chargers, zones); not a benchmark scenario.
+name: logistics_demo
+description: >
+  50 x 30 m warehouse. West: four chargers and the inbound/outbound staging areas (pallets with boxes and crates).
+  Centre/east: six rows of 4-bay pallet racks around a 10 m main aisle with three pillars. East: a parked forklift
+  in a keep-out zone marked with cones.
+hall:
+  size: [50, 30]
+  height: 9
+  pillars: {spacing: [12.5, 15]}
+  floor: {lanes: true}
+  lighting: industrial
+physics:
+  hz: 120
+spawn_points:
+  - {name: dock_1, pose: {x: 1.0, y: 22.5, yaw_deg: 0}}
+  - {name: dock_2, pose: {x: 1.0, y: 24.0, yaw_deg: 0}}
+  - {name: dock_3, pose: {x: 1.0, y: 25.5, yaw_deg: 0}}
+  - {name: dock_4, pose: {x: 1.0, y: 27.0, yaw_deg: 0}}
+  - {name: aisle_south, pose: {x: 14.0, y: 5.75, yaw_deg: 0}}
+  - {name: aisle_north, pose: {x: 14.0, y: 24.25, yaw_deg: 0}}
+  - {name: main_west, pose: {x: 11.5, y: 13.0, yaw_deg: 0}}
+  - {name: main_east, pose: {x: 41.0, y: 17.0, yaw_deg: 180}}
+zones:
+  - {name: charging, type: area, polygon: [[0, 21.5], [2.2, 21.5], [2.2, 28], [0, 28]]}
+  - {name: staging_in, type: area, polygon: [[2, 6.5], [9, 6.5], [9, 15.2], [2, 15.2]]}
+  - {name: staging_out, type: area, polygon: [[2, 15.8], [9, 15.8], [9, 20.5], [2, 20.5]]}
+  - {name: storage_south, type: area, polygon: [[14.5, 2], [39.5, 2], [39.5, 10.5], [14.5, 10.5]]}
+  - {name: storage_north, type: area, polygon: [[14.5, 19.5], [39.5, 19.5], [39.5, 28], [14.5, 28]]}
+  - {name: forklift, type: keepout, polygon: [[43.5, 12], [47.5, 12], [47.5, 18], [43.5, 18]]}
+objects:
+  # chargers against the west wall; robots dock on the yellow plate in front (+x)
+  - {name: charger, asset: "builtin:charger", pose: {x: 0.15, y: 22.5}, array: {count: [1, 4], step: [0, 1.5]}}
+
+  # pallet racks: 4 bays x 2.7 m, 3 levels; two racks per row (x 21 and 33)
+  - {name: rack_s1, asset: "builtin:rack", pose: {x: 21, y: 3.5}, params: {bays: 4, levels: 3}, array: {count: [2, 1], step: [12, 0]}}
+  - {name: rack_s2, asset: "builtin:rack", pose: {x: 21, y: 8.0}, params: {bays: 4, levels: 3}, array: {count: [2, 2], step: [12, 1.3]}}
+  - {name: rack_n1, asset: "builtin:rack", pose: {x: 21, y: 20.9}, params: {bays: 4, levels: 3}, array: {count: [2, 2], step: [12, 1.3]}}
+  - {name: rack_n2, asset: "builtin:rack", pose: {x: 21, y: 26.5}, params: {bays: 4, levels: 3}, array: {count: [2, 1], step: [12, 0]}}
+  # goods on the shelves (level tops at z = 1.58 and 3.08), every bay of the two double rows
+  - {name: goods_s_l1_w, asset: "nvidia:rack_goods", pose: {x: 16.95, y: 8.0, z: 1.58}, array: {count: [4, 2], step: [2.7, 1.3]}}
+  - {name: goods_s_l1_e, asset: "nvidia:rack_goods", pose: {x: 28.95, y: 8.0, z: 1.58}, array: {count: [4, 2], step: [2.7, 1.3]}}
+  - {name: goods_s_l2_w, asset: "nvidia:rack_goods", pose: {x: 16.95, y: 8.0, z: 3.08}, array: {count: [4, 2], step: [2.7, 1.3]}}
+  - {name: goods_n_l1_w, asset: "nvidia:rack_goods", pose: {x: 16.95, y: 20.9, z: 1.58}, array: {count: [4, 2], step: [2.7, 1.3]}}
+  - {name: goods_n_l1_e, asset: "nvidia:rack_goods", pose: {x: 28.95, y: 20.9, z: 1.58}, array: {count: [4, 2], step: [2.7, 1.3]}}
+
+  # inbound staging: pallets with a carton on each; outbound: pallets with crates
+  - {name: pallet_in, asset: "nvidia:pallet", pose: {x: 3.5, y: 8.0}, array: {count: [3, 5], step: [1.8, 1.6]}}
+  - {name: carton_in, asset: "nvidia:cardbox_a", pose: {x: 3.5, y: 8.0, z: 0.1425}, array: {count: [3, 5], step: [1.8, 1.6]}}
+  - {name: pallet_out, asset: "nvidia:pallet", pose: {x: 3.5, y: 17.0}, array: {count: [3, 2], step: [1.8, 1.6]}}
+  - {name: crate_out, asset: "nvidia:crate_a", pose: {x: 3.5, y: 17.0, z: 0.1425}, array: {count: [3, 2], step: [1.8, 1.6]}}
+  # loose cartons an AMR can push around
+  - {name: loose_carton, asset: "nvidia:cardbox_c", pose: {x: 11.0, y: 4.0}, array: {count: [2, 2], step: [0.8, 0.8]}, physics: dynamic}
+
+  - {name: pushcart, asset: "nvidia:pushcart", pose: {x: 10.0, y: 26.0, yaw_deg: 90}}
+  - {name: dolly, asset: "nvidia:dolly", pose: {x: 10.0, y: 23.5}}
+  - {name: barrel, asset: "nvidia:barrel", pose: {x: 46.0, y: 3.0}, array: {count: [2, 2], step: [0.8, 0.8]}}
+
+  # parked forklift and the cones around its keep-out zone
+  - {name: forklift, asset: "nvidia:forklift", pose: {x: 45.5, y: 15.0}}
+  - {name: cone, asset: "nvidia:traffic_cone", pose: {x: 43.7, y: 12.2}, array: {count: [2, 2], step: [3.6, 5.6]}}
+
+  # wall equipment (placed by the asset's own origin = its back face)
+  - {name: extinguisher_s, asset: "nvidia:fire_extinguisher", pose: {x: 12.0, y: 0.01, z: 1.2, yaw_deg: 90}, params: {origin: asset}, array: {count: [1, 3], step: [0, -13]}}
+  - {name: fuse_box, asset: "nvidia:fuse_box", pose: {x: 49.99, y: 7.0, yaw_deg: 180}, params: {origin: asset}, array: {count: [1, 2], step: [0, -16]}}

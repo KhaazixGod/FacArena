@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../fac_arena_core/fac_arena_core/schema/robots.schema.json
+# Default robots for logistics_demo: four AMRs on their chargers. robots_8.yaml is the 8-AMR load test.
+robots:
+  - {name: amr_1, profile: ridgeback, spawn_point: dock_1}
+  - {name: amr_2, profile: ridgeback, spawn_point: dock_2}
+  - {name: amr_3, profile: ridgeback, spawn_point: dock_3}
+  - {name: amr_4, profile: ridgeback, spawn_point: dock_4}

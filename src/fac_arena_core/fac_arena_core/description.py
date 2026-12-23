@@ -47,10 +47,16 @@ class ResolvedDescription:
     def joint(self, name: str) -> dict | None:
         return next((j for j in self.joints if j["name"] == name), None)
 
-    def write(self, out_dir: Path, stem: str) -> tuple[Path, Path]:
+    def write(self, out_dir: Path, stem: str, ros_extra: str = "") -> tuple[Path, Path]:
+        """ros_extra (e.g. a <ros2_control> block) goes into the robot_state_publisher copy only, so
+        robots that share a description and its USD cache can differ there."""
         out_dir.mkdir(parents=True, exist_ok=True)
         ros, isaac = out_dir / f"{stem}.urdf", out_dir / f"{stem}.isaac.urdf"
-        ros.write_text(self.ros_urdf_text, encoding="utf-8")
+        text = self.ros_urdf_text
+        if ros_extra:
+            cut = text.rfind("</robot>")
+            text = text[:cut] + ros_extra + text[cut:]
+        ros.write_text(text, encoding="utf-8")
         isaac.write_text(self.urdf_text, encoding="utf-8")
         return ros, isaac
 
@@ -212,10 +218,11 @@ def parse_structure(text: str, label: str) -> tuple[list[str], list[dict], str]:
     links = [link.get("name") for link in robot.findall("link")]
     joints = []
     for j in robot.findall("joint"):
-        parent, child = j.find("parent"), j.find("child")
+        parent, child, mimic = j.find("parent"), j.find("child"), j.find("mimic")
         joints.append({"name": j.get("name"), "type": j.get("type"),
                        "parent": parent.get("link") if parent is not None else None,
-                       "child": child.get("link") if child is not None else None})
+                       "child": child.get("link") if child is not None else None,
+                       "mimic": mimic.get("joint") if mimic is not None else None})
     children = {j["child"] for j in joints}
     roots = [link for link in links if link not in children]
     if len(roots) != 1:

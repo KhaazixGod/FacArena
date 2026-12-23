@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../fac_arena_core/fac_arena_core/schema/robots.schema.json
+# Load test (Phase 2 performance budget): eight AMRs with 2D lidar, chargers + aisles.
+robots:
+  - {name: amr_1, profile: ridgeback, spawn_point: dock_1}
+  - {name: amr_2, profile: ridgeback, spawn_point: dock_2}
+  - {name: amr_3, profile: ridgeback, spawn_point: dock_3}
+  - {name: amr_4, profile: ridgeback, spawn_point: dock_4}
+  - {name: amr_5, profile: ridgeback, spawn_point: aisle_south}
+  - {name: amr_6, profile: ridgeback, spawn_point: aisle_north}
+  - {name: amr_7, profile: ridgeback, spawn_point: main_west}
+  - {name: amr_8, profile: ridgeback, spawn_point: main_east}

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../fac_arena_core/fac_arena_core/schema/robots.schema.json
+# Default robots for assembly_cell_demo: two SO-101 on their pedestals facing the fixture table, one AMR on the
+# charger and a mobile manipulator (OpenArm on a Ridgeback, chest camera on) in the east bay facing the cell.
+robots:
+  - {name: arm_1, profile: so101, pose: {x: 8.95, y: 7.5, z: 0.8, yaw_deg: 0}}
+  - {name: arm_2, profile: so101, pose: {x: 11.05, y: 7.5, z: 0.8, yaw_deg: 180}}
+  - {name: amr_1, profile: ridgeback, spawn_point: dock_1}
+  - {name: mm_1, profile: openarm_ridgeback, spawn_point: east_bay}

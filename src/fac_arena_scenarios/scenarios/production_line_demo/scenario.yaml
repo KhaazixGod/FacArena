@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=../../../fac_arena_core/fac_arena_core/schema/scenario.schema.json
+# Sample production line to exercise the framework (conveyors, machines, fenced arm cells); not a benchmark scenario.
+name: production_line_demo
+description: >
+  40 x 25 m machining hall. Two 18 m conveyor lines (y = 8 and 17) with three CNC machines each, an SO-101 in a
+  fenced cell at the end of every line, a QC area with benches, raw-material shelves with KLT bins on the west side
+  and two AMR chargers on the north wall. Conveyors are static here; they start moving in Phase 4.
+hall:
+  size: [40, 25]
+  height: 8
+  pillars: {spacing: [10, 12.5]}
+  floor: {lanes: true}
+  lighting: industrial
+physics:
+  hz: 120
+spawn_points:
+  - {name: dock_1, pose: {x: 3.0, y: 23.75, yaw_deg: -90}}
+  - {name: dock_2, pose: {x: 4.5, y: 23.75, yaw_deg: -90}}
+  - {name: raw_material, pose: {x: 6.5, y: 8.0, yaw_deg: 180}}
+  - {name: line_1_end, pose: {x: 29.5, y: 10.5, yaw_deg: 0}}
+  - {name: line_2_end, pose: {x: 29.5, y: 14.5, yaw_deg: 0}}
+  - {name: qc, pose: {x: 31.5, y: 12.5, yaw_deg: 0}}
+zones:
+  - {name: raw_material, type: area, polygon: [[1.2, 3.5], [5.2, 3.5], [5.2, 13], [1.2, 13]]}
+  - {name: line_1, type: area, polygon: [[8, 4.2], [26, 4.2], [26, 9.2], [8, 9.2]]}
+  - {name: line_2, type: area, polygon: [[8, 15.8], [26, 15.8], [26, 20.8], [8, 20.8]]}
+  - {name: qc, type: area, polygon: [[32, 5.5], [36.5, 5.5], [36.5, 19.5], [32, 19.5]]}
+  - {name: arm_cell_1, type: keepout, polygon: [[25.9, 6.9], [28.1, 6.9], [28.1, 9.1], [25.9, 9.1]]}
+  - {name: arm_cell_2, type: keepout, polygon: [[25.9, 15.9], [28.1, 15.9], [28.1, 18.1], [25.9, 18.1]]}
+objects:
+  # conveyor lines: three 6 m sections end to end, x = 8 .. 26
+  - {name: conveyor_1, asset: "builtin:conveyor", pose: {x: 11, y: 8.0}, params: {length: 6.0}, array: {count: [3, 1], step: [6, 0]}}
+  - {name: conveyor_2, asset: "builtin:conveyor", pose: {x: 11, y: 17.0}, params: {length: 6.0}, array: {count: [3, 1], step: [6, 0]}}
+  # CNC machines, fronts (door, control panel) facing their line
+  - {name: cnc_1, asset: "builtin:cnc", pose: {x: 11, y: 5.6}, array: {count: [3, 1], step: [6, 0]}}
+  - {name: cnc_2, asset: "builtin:cnc", pose: {x: 11, y: 19.4, yaw_deg: 180}, array: {count: [3, 1], step: [-6, 0]}}
+
+  # arm cells at the line ends: bench (arm on top at z = 0.8) inside a three-sided fence, open to the conveyor
+  - {name: arm_bench_1, asset: "builtin:workbench", pose: {x: 26.55, y: 8.0}, params: {size: [0.8, 0.6, 0.8], tool_wall: false}}
+  - {name: arm_bench_2, asset: "builtin:workbench", pose: {x: 26.55, y: 17.0}, params: {size: [0.8, 0.6, 0.8], tool_wall: false}}
+  - {name: cell_1_south, asset: "builtin:fence", pose: {x: 27.0, y: 7.0}, params: {length: 2.0}}
+  - {name: cell_1_north, asset: "builtin:fence", pose: {x: 27.0, y: 9.0}, params: {length: 2.0}}
+  - {name: cell_1_east, asset: "builtin:fence", pose: {x: 28.0, y: 8.0, yaw_deg: 90}, params: {length: 2.0}}
+  - {name: cell_2_south, asset: "builtin:fence", pose: {x: 27.0, y: 16.0}, params: {length: 2.0}}
+  - {name: cell_2_north, asset: "builtin:fence", pose: {x: 27.0, y: 18.0}, params: {length: 2.0}}
+  - {name: cell_2_east, asset: "builtin:fence", pose: {x: 28.0, y: 17.0, yaw_deg: 90}, params: {length: 2.0}}
+
+  # QC: two benches with tool walls, outbound crates
+  - {name: qc_bench, asset: "builtin:workbench", pose: {x: 34.0, y: 8.0, yaw_deg: 180}, array: {count: [1, 2], step: [0, -9]}}
+  - {name: qc_crate, asset: "nvidia:crate_b", pose: {x: 35.5, y: 11.5}, array: {count: [2, 3], step: [0.6, 0.6]}}
+
+  # raw material: three shelves with a row of KLT bins on their second level (plate top z = 0.7325)
+  - {name: raw_shelf, asset: "builtin:shelf", pose: {x: 3.2, y: 5.0}, array: {count: [1, 3], step: [0, 3.0]}}
+  - {name: raw_bin, asset: "nvidia:klt_bin", pose: {x: 2.5, y: 4.85, z: 0.7325}, array: {count: [6, 1], step: [0.28, 0]}}
+  - {name: raw_bin_b, asset: "nvidia:klt_bin", pose: {x: 2.5, y: 7.85, z: 0.7325}, array: {count: [6, 1], step: [0.28, 0]}}
+  - {name: raw_bin_c, asset: "nvidia:klt_bin", pose: {x: 2.5, y: 10.85, z: 0.7325}, array: {count: [6, 1], step: [0.28, 0]}}
+
+  # chargers on the north wall (plates point south)
+  - {name: charger, asset: "builtin:charger", pose: {x: 3.0, y: 24.85, yaw_deg: -90}, array: {count: [1, 2], step: [0, 1.5]}}
+  - {name: extinguisher, asset: "nvidia:fire_extinguisher", pose: {x: 15.0, y: 0.01, z: 1.2, yaw_deg: 90}, params: {origin: asset}, array: {count: [1, 2], step: [0, -15]}}

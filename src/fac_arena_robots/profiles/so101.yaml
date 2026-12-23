@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../fac_arena_core/fac_arena_core/schema/profile.schema.json
-# SO-101 arm, fixed base, position-controlled through /<name>/joint_command.
+# SO-101 arm, fixed base, position-controlled through /<name>/joint_command (or ros2_control, see ros: below).
 description:
   path: ~/Projects/so101_env/src/so101_description
   # so101.urdf.xacro pulls in so101_gazebo and so101_moveit_config, which are not in that workspace
@@ -14,5 +14,20 @@ base:
   type: fixed
 ros:
   control: joint_command
+  # with control: ros2_control (a robots file sets overrides: {ros: {control: ros2_control}}, e.g. for
+  # MoveIt), /<name>/controller_manager runs these on topic_based_ros2_control
+  ros2_control:
+    update_rate: 100
+    controllers:
+      arm_controller:
+        type: joint_trajectory_controller/JointTrajectoryController
+        joints: [joint_1, joint_2, joint_3, joint_4, joint_5]
+        command_interfaces: [position]
+        state_interfaces: [position, velocity]
+      gripper_controller:
+        type: joint_trajectory_controller/JointTrajectoryController
+        joints: [gripper_joint]
+        command_interfaces: [position]
+        state_interfaces: [position, velocity]
 footprint:
   box: [0.12, 0.10]

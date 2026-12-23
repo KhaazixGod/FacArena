@@ -10,7 +10,7 @@ setup(
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
     ],
-    package_data={package_name: ["schema/*.schema.json"]},
+    package_data={package_name: ["schema/*.schema.json", "data/*.yaml"]},
     install_requires=["setuptools"],
     zip_safe=True,
     maintainer="FacArena maintainers",

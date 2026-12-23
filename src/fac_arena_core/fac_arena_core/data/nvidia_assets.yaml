@@ -1,0 +1,110 @@
+# NVIDIA Isaac Sim 6.0 props with short names, used as `asset: nvidia:<name>` in a scenario.
+# Any other asset works by path too: `asset: nvidia:Isaac/Props/Dolly/dolly_physics.usd`.
+#
+# path       under the 6.0 asset root
+#            (https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0)
+# semantic   default semantic label
+# dynamic    may be used with `physics: dynamic` (small, convex enough for a convex-hull collider)
+# mass       default mass in kg for `physics: dynamic`
+# measured   recorded from `fac-arena assets sync` (Kit, metres, Z up, asset frame), so validation
+#            and preview work before anything is downloaded; the local index wins once synced.
+#
+# The arena places an asset by its bounding box: footprint centre at the pose, bottom on the floor
+# (pose.z adds to that). `params: {origin: asset}` uses the asset's own origin instead.
+
+pallet:
+  path: Isaac/Props/Pallet/pallet.usd
+  semantic: pallet
+  dynamic: true
+  mass: 25.0
+  measured: {bbox_min: [-0.60508, -0.4, 0.0], bbox_max: [0.60816, 0.4023, 0.14251], colliders: 1, rigid_bodies: 0}
+warehouse_pallet:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_PaletteA_01.usd
+  semantic: pallet
+  dynamic: true
+  mass: 25.0
+  measured: {bbox_min: [-0.60508, -0.5, 0.0], bbox_max: [0.60816, 0.50287, 0.21112], colliders: 1, rigid_bodies: 0}
+klt_bin:
+  path: Isaac/Props/KLT_Bin/small_KLT.usd
+  semantic: bin
+  dynamic: true
+  mass: 0.5
+  measured: {bbox_min: [-0.09892, -0.14832, -0.07318], bbox_max: [0.09892, 0.14832, 0.07318], colliders: 9, rigid_bodies: 1}
+cardbox_a:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxA_01.usd
+  semantic: box
+  dynamic: true
+  mass: 8.0
+  measured: {bbox_min: [-0.35, -0.25, 0.0], bbox_max: [0.35, 0.25, 0.5], colliders: 1, rigid_bodies: 0}
+cardbox_b:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxB_01.usd
+  semantic: box
+  dynamic: true
+  mass: 6.0
+  measured: {bbox_min: [-0.25, -0.25, 0.0], bbox_max: [0.25, 0.25, 0.5], colliders: 1, rigid_bodies: 0}
+cardbox_c:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd
+  semantic: box
+  dynamic: true
+  mass: 3.0
+  measured: {bbox_min: [-0.25, -0.25, 0.0], bbox_max: [0.25, 0.25, 0.25], colliders: 1, rigid_bodies: 0}
+cardbox_d:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxD_01.usd
+  semantic: box
+  dynamic: true
+  mass: 1.0
+  measured: {bbox_min: [-0.19, -0.125, 0.0], bbox_max: [0.19, 0.125, 0.14875], colliders: 1, rigid_bodies: 0}
+crate_a:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_CratePlastic_A_01.usd
+  semantic: crate
+  dynamic: true
+  mass: 4.0
+  measured: {bbox_min: [-0.30818, -0.24007, 0.0], bbox_max: [0.30818, 0.25933, 0.43538], colliders: 1, rigid_bodies: 0}
+crate_b:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_CratePlastic_B_01.usd
+  semantic: crate
+  dynamic: true
+  mass: 2.5
+  measured: {bbox_min: [-0.21839, -0.26736, 0.0], bbox_max: [0.21839, 0.26256, 0.28151], colliders: 1, rigid_bodies: 0}
+barrel:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd
+  semantic: barrel
+  dynamic: true
+  mass: 20.0
+  measured: {bbox_min: [-0.3, -0.35404, 0.0], bbox_max: [0.3, 0.35404, 0.90136], colliders: 1, rigid_bodies: 0}
+rack_goods:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_RackPile_03.usd
+  semantic: goods
+  measured: {bbox_min: [-0.2933, -0.50781, 0.0], bbox_max: [0.33072, 0.47817, 0.28906], colliders: 1, rigid_bodies: 0}
+pushcart:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_PushcartA_02.usd
+  semantic: cart
+  measured: {bbox_min: [-0.46785, -0.82406, 0.0], bbox_max: [0.46785, 0.82406, 0.37741], colliders: 1, rigid_bodies: 0}
+dolly:
+  path: Isaac/Props/Dolly/dolly.usd
+  semantic: cart
+  measured: {bbox_min: [-0.42506, -0.63071, 0.00078], bbox_max: [0.42534, 0.62871, 0.44148], colliders: 0, rigid_bodies: 0}
+forklift:
+  path: Isaac/Props/Forklift/forklift.usd
+  semantic: forklift
+  measured: {bbox_min: [-0.6069, -1.74734, -0.00191], bbox_max: [0.6069, 1.74734, 2.15304], colliders: 3, rigid_bodies: 0}
+fire_extinguisher:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_FireExtinguisher_02.usd
+  semantic: fire_extinguisher
+  measured: {bbox_min: [-0.00001, -0.14826, -0.47992], bbox_max: [0.18281, 0.14749, 0.19364], colliders: 1, rigid_bodies: 0}
+fuse_box:
+  path: Isaac/Environments/Simple_Warehouse/Props/SM_FuseBox_01.usd
+  semantic: cabinet
+  measured: {bbox_min: [0.0, -0.24204, 0.0], bbox_max: [0.4143, 0.29659, 1.7114], colliders: 1, rigid_bodies: 0}
+traffic_cone:
+  path: Isaac/Environments/Simple_Warehouse/Props/S_TrafficCone.usd
+  semantic: cone
+  dynamic: true
+  mass: 1.0
+  measured: {bbox_min: [-0.16785, -0.16697, 0.0], bbox_max: [0.16785, 0.16697, 0.46281], colliders: 1, rigid_bodies: 0}
+wet_floor_sign:
+  path: Isaac/Environments/Simple_Warehouse/Props/S_WetFloorSign.usd
+  semantic: sign
+  dynamic: true
+  mass: 1.0
+  measured: {bbox_min: [-0.13349, -0.11617, 0.00049], bbox_max: [0.13349, 0.11617, 0.64486], colliders: 1, rigid_bodies: 0}
