@@ -1,6 +1,6 @@
 # Phase 2: nội dung nhà máy và scale lên 8 robot, ghi chú và kết quả
 
-Đang làm, chưa commit. Phần cần gói apt (ros2_control chạy thật, ví dụ MoveIt và Nav2) còn chờ cài gói.
+Đang làm. Phần 1 đã commit ở `64070b6`, việc nhân 3 kích thước xưởng chưa commit. Phần cần gói apt (ros2_control chạy thật, ví dụ MoveIt và Nav2) còn chờ cài gói.
 Đo trên RTX 3070 Ti 8 GB, Isaac Sim 6.0.0.1 (pip, `~/env_isaac`), ROS 2 Jazzy.
 
 ## Trạng thái theo plan (docs/PLAN.md)
@@ -17,7 +17,7 @@
 | ros2_control cho tay máy | **Đã chuẩn bị, chờ apt.** Compile, runner và launch đã viết. Phía runner đã chạy thử, controller_manager chưa chạy được | Unit (10 test); runner bám `sim/joint_command` sai số ≤ 1 mrad |
 | Ví dụ MoveIt (so101) | **Chưa làm, chờ apt** | |
 | Ví dụ Nav2 multi-robot (slam_toolbox) | **Chưa làm, chờ apt** | |
-| Ngân sách sensor, đo 8 robot trên 50×30 m | Xong | `test/perf/measure_perf.py`, số liệu ở dưới |
+| Ngân sách sensor, đo 8 robot trên 50×30 m (đo lại trên 150×90 m sau khi nhân 3) | Xong | `test/perf/measure_perf.py`, số liệu ở dưới |
 | Preview PNG (`fac-arena preview`) | Xong | Unit |
 | Kéo object trong GUI rồi ghi ngược vào YAML (`/arena/export_layout`) | Xong | `run_layout_export.sh` |
 
@@ -42,10 +42,28 @@ ros2 service call /arena/export_layout std_srvs/srv/Trigger
 
 | Scenario | Hall | Object | `robots.yaml` mặc định |
 |---|---|---|---|
-| `logistics_demo` | 50×30 m | 22 entry (118 object sau khi bung array) | 4 ridgeback. `robots_8.yaml`: 8 ridgeback |
-| `production_line_demo` | 40×25 m | 20 entry | 2 so101, 2 ridgeback |
-| `assembly_cell_demo` | 20×15 m | 18 entry (37 object) | 2 so101, 1 ridgeback, `mm_1` (openarm_ridgeback, có camera ngực) |
-| `empty_hall` | 30×20 m | 4 entry | 2 ridgeback, 1 so101 (giữ nguyên từ Phase 1) |
+| `logistics_demo` | 150×90 m | 22 entry (118 object sau khi bung array) | 4 ridgeback. `robots_8.yaml`: 8 ridgeback |
+| `production_line_demo` | 120×75 m | 20 entry | 2 so101, 2 ridgeback |
+| `assembly_cell_demo` | 60×45 m | 18 entry (37 object) | 2 so101, 1 ridgeback, `mm_1` (openarm_ridgeback, có camera ngực) |
+| `empty_hall` | 90×60 m | 4 entry | 2 ridgeback, 1 so101 (cùng robot như Phase 1, pose dời theo layout mới) |
+
+### Nhân 3 kích thước xưởng (2026-12-23)
+
+Theo yêu cầu, mặt bằng của cả 4 scenario mẫu được nhân 3. Trước đó lần lượt là 50×30, 40×25, 20×15 và 30×20 m.
+- `hall.size` và `pillars.spacing` nhân 3. Chiều cao hall giữ nguyên.
+- Object và robot giữ kích thước thật, nên lối đi và quãng đường dài gấp 3.
+- Vị trí được nhân theo **cụm chức năng**, không nhân từng toạ độ:
+  - Cụm là các thứ đi cùng nhau, ví dụ một dãy kệ cùng zone của nó; băng tải + CNC + tay máy của một dây chuyền; cell lắp ráp cùng hàng rào; trạm sạc + dock.
+  - Cả cụm dời sao cho tâm tới đúng 3 lần tâm cũ, bên trong cụm giữ nguyên.
+  - Nếu nhân từng toạ độ thì tay máy rời khỏi bệ, thùng rời khỏi kệ, băng tải đứt đoạn và hàng rào bị hở.
+- Cụm sát tường giữ nguyên khoảng cách tới tường, chỉ nhân 3 theo chiều dọc tường. Gồm trạm sạc ở cả 3 scenario mẫu, cùng kệ linh kiện và bình chữa cháy của `assembly_cell_demo`.
+- Dãy thiết bị gắn tường đặt cách quãng (bình chữa cháy và tủ điện của `logistics_demo`, bình chữa cháy của `production_line_demo`) nhân 3 bước. Mọi array khác giữ nguyên bước.
+- Đèn trần vẫn theo lưới khoảng 10 m, nên số đèn tăng khoảng 9 lần. Ví dụ `logistics_demo` từ 15 lên 135 đèn.
+- Preview dùng bước lưới 10 m cho hall dài hơn 60 m.
+- Các test dùng toạ độ cũ đã cập nhật:
+  - 3 test trong `test_compile.py`.
+  - `run_empty_hall.sh`: pose ngoài hall giờ là x 95.
+  - `check_empty_hall.py`: khoảng cách từ `dock_a` tới tường nam giờ là 13 m.
 
 ## Asset
 
@@ -62,13 +80,15 @@ ros2 service call /arena/export_layout std_srvs/srv/Trigger
 
 | Cấu hình | Robot và sensor | Frame | RTF | VRAM thêm |
 |---|---|---:|---:|---:|
-| `logistics_demo` + `robots_8.yaml` (50×30 m, 118 object) | 8 ridgeback, 8 lidar 2D, 8 IMU | 12.0 ms | **1.39** | +1.4 GB |
-| `assembly_cell_demo` mặc định | 2 so101, 1 ridgeback, `mm_1` có 1 camera 640×480 | 22.0 ms | 0.76 | +1.8 GB |
-| `assembly_cell_demo`, bỏ camera | như trên, không camera | 11.1 ms | 1.51 | +1.5 GB |
+| `logistics_demo` + `robots_8.yaml` (150×90 m, 118 object, 135 đèn) | 8 ridgeback, 8 lidar 2D, 8 IMU | 12.1 ms | **1.38** | +1.4 GB |
+| `assembly_cell_demo` mặc định (60×45 m) | 2 so101, 1 ridgeback, `mm_1` có 1 camera 640×480 | 22.4 ms | 0.75 | +1.9 GB |
+| `assembly_cell_demo`, bỏ camera | như trên, không camera | 9.9 ms | 1.69 | +1.4 GB |
 
-Mục tiêu đã chốt là RTF ≥ 0.8 cho 8 AMR có lidar 2D chạy headless. **Đạt, 1.39.** Scene có camera chậm hơn thời gian thực, xem mục ngân sách bên dưới.
+Mục tiêu đã chốt là RTF ≥ 0.8 cho 8 AMR có lidar 2D chạy headless. **Đạt, 1.38.** Scene có camera chậm hơn thời gian thực, xem mục ngân sách bên dưới.
 
-Ba thay đổi đã đưa 8 AMR (`empty_hall`) từ RTF 0.70 lên 1.66:
+Bảng trên đo lại sau khi nhân 3 kích thước xưởng. Trước khi nhân 3, ba cấu hình lần lượt đạt RTF 1.39, 0.76 và 1.51. Hall lớn hơn và số đèn nhiều hơn không làm chậm thêm khi chạy headless.
+
+Ba thay đổi đã đưa 8 AMR (`empty_hall` cũ, 30×20 m, trước khi nhân 3) từ RTF 0.70 lên 1.66:
 
 | Bước | Frame | RTF |
 |---|---:|---:|
@@ -139,6 +159,10 @@ Cần xử lý ở Phase 3: sau `ResetSimulation`, tay máy về pose ban đầu
 | `test/integration/run_layout_export.sh` | Export khi chưa dời gì, dời 2 object qua `/set_entity_state`, file chỉ đổi các dòng pose, export lần 2 không ghi gì |
 | `python3 test/perf/measure_perf.py` | RTF, frame time, VRAM của một scenario |
 
+Sau khi nhân 3 kích thước xưởng, đã chạy lại hai script:
+- `run_empty_hall.sh` pass 5/5 với 19 check. Lidar đo tường nam cách 13.0 m, reset xong vẫn đúng 13.0 m.
+- `run_assembly.sh` pass 10/10.
+
 ## Còn lại của Phase 2 (sau khi cài gói apt)
 
 ```bash
@@ -150,5 +174,5 @@ Sau khi cài:
 1. Build `topic_based_ros2_control`.
 2. Test chuỗi ros2_control đầy đủ.
 3. Ví dụ MoveIt cho so101: SRDF tự viết, IK chỉ theo vị trí vì tay có 5 DOF.
-4. Ví dụ Nav2 + slam_toolbox cho nhiều AMR.
+4. Ví dụ Nav2 + slam_toolbox cho nhiều AMR. Sau khi nhân 3, hall dài tới 150 m mà lidar của ridgeback chỉ đo xa 20 m, nên giữa hall robot chủ yếu thấy kệ và cột. Cần kiểm tra SLAM còn bám được trong điều kiện này.
 5. Bỏ phần `scripts/env.sh` đang mượn tạm `simulation_interfaces` của Isaac.

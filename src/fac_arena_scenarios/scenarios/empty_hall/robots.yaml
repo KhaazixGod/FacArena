@@ -2,5 +2,5 @@
 # Default robots for empty_hall; launch with robots:=<file> to use another set.
 robots:
   - {name: amr_1, profile: ridgeback, spawn_point: dock_a}
-  - {name: amr_2, profile: ridgeback, pose: {x: 3.0, y: 7.0, yaw_deg: 90}}
-  - {name: arm_1, profile: so101, pose: {x: 20.0, y: 8.0, z: 0.75, yaw_deg: 90}}  # on the workbench
+  - {name: amr_2, profile: ridgeback, pose: {x: 9, y: 17, yaw_deg: 90}}
+  - {name: arm_1, profile: so101, pose: {x: 60, y: 24, z: 0.75, yaw_deg: 90}}  # on the workbench

@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../fac_arena_core/fac_arena_core/schema/robots.schema.json
 # Default robots for production_line_demo: an SO-101 at the end of each line, two AMRs on the chargers.
 robots:
-  - {name: arm_1, profile: so101, pose: {x: 26.35, y: 8.0, z: 0.8, yaw_deg: 180}}
-  - {name: arm_2, profile: so101, pose: {x: 26.35, y: 17.0, z: 0.8, yaw_deg: 180}}
+  - {name: arm_1, profile: so101, pose: {x: 63.85, y: 22.7, z: 0.8, yaw_deg: 180}}
+  - {name: arm_2, profile: so101, pose: {x: 63.85, y: 52.3, z: 0.8, yaw_deg: 180}}
   - {name: amr_1, profile: ridgeback, spawn_point: dock_1}
   - {name: amr_2, profile: ridgeback, spawn_point: dock_2}

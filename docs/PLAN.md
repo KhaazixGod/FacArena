@@ -30,7 +30,7 @@ Lệnh này sẽ:
 | Robot | AMR/AGV (diff, mecanum), tay máy cố định, mobile manipulator. Nhiều robot trong một scenario |
 | Loại xưởng | Kho/logistics, dây chuyền sản xuất, cell lắp ráp |
 | Asset | Vỏ xưởng parametric + props NVIDIA cache về máy (pin 6.0) + USD/mesh riêng |
-| Quy mô | 4–8 robot, khoảng 50×30 m |
+| Quy mô | 4–8 robot. Hall mẫu lớn nhất 150×90 m (ban đầu khoảng 50×30 m, nhân 3 theo yêu cầu ngày 2026-12-23) |
 | RL | Isaac Lab |
 | Mở rộng đã duyệt | Người & xe di chuyển · thiết bị hoạt động · task/mission · batch runner + leaderboard · teleop/demo tay máy · Docker · CI + đo hiệu năng · preview/editor scenario |
 
@@ -215,7 +215,8 @@ objects:
 - 3 scenario mẫu để kiểm chứng framework: `logistics_demo`, `production_line_demo`, `assembly_cell_demo`.
 - Profile `openarm_ridgeback` (mobile manipulator), ros2_control cho tay máy, sensor camera.
 - Ví dụ Nav2 multi-robot và MoveIt để kiểm chứng interface. Đây chỉ là ví dụ, arena không phụ thuộc vào chúng. Nav2 dùng slam_toolbox, còn ví dụ MoveIt dùng so101 *(chốt khi bắt đầu Phase 2; auto-map vẫn nằm ở backlog)*.
-- Đặt ngân sách sensor, đo hiệu năng 8 robot trên 50×30 m và ghi số liệu vào docs. *Kết quả: 8 AMR đạt RTF 1.39. Physics mặc định chạy CPU, vì GPU dynamics tốn thêm khoảng 5 ms/frame. Lidar raycast chỉ bắn tia khi sắp tới lượt scan. Camera render ở mọi frame (khoảng 10–13 ms/frame cho camera đầu tiên), nên scenario có `budget.rendered_sensors`.*
+- Đặt ngân sách sensor, đo hiệu năng 8 robot trên 50×30 m và ghi số liệu vào docs. *Kết quả: 8 AMR đạt RTF 1.39, đo lại trên 150×90 m sau khi nhân 3 vẫn đạt 1.38. Physics mặc định chạy CPU, vì GPU dynamics tốn thêm khoảng 5 ms/frame. Lidar raycast chỉ bắn tia khi sắp tới lượt scan. Camera render ở mọi frame (khoảng 10–13 ms/frame cho camera đầu tiên), nên scenario có `budget.rendered_sensors`.*
+- *Thêm theo yêu cầu ngày 2026-12-23:* nhân 3 mặt bằng của 4 scenario mẫu. Object và robot giữ kích thước thật, mỗi cụm chức năng dời theo một khối. Chi tiết trong `docs/phase2-notes.md`.
 - *[đã duyệt]* Preview/editor:
   - `fac-arena preview` vẽ PNG nhìn từ trên xuống (object, zone, spawn point, footprint), không cần mở Isaac.
   - Kéo object trong GUI Isaac rồi gọi service `/arena/export_layout` để ghi pose ngược lại vào `scenario.yaml`.

@@ -35,7 +35,7 @@ def render(spec: dict, out: Path, *, dpi: int = 110, labels: bool = True) -> Pat
     ax.set_ylim(-margin, sy + margin)
     ax.set_facecolor("#f4f4f2")
     ax.add_patch(Rectangle((0, 0), sx, sy, facecolor="#e2e2de", edgecolor="#333333", linewidth=2.5, zorder=0))
-    step = 5 if max(sx, sy) > 25 else 2
+    step = 10 if max(sx, sy) > 60 else 5 if max(sx, sy) > 25 else 2
     ax.set_xticks(range(0, int(sx) + 1, step))
     ax.set_yticks(range(0, int(sy) + 1, step))
     ax.grid(True, color="#ffffff", linewidth=0.8, zorder=0.5)

@@ -25,7 +25,7 @@ source "$HERE/lib.sh"
 # --- 1. bad YAML is rejected before Isaac Sim starts --------------------------------------------
 cat >"$LOG_DIR/bad_robots.yaml" <<'EOF'
 robots:
-  - {name: amr_1, profile: ridgeback, pose: {x: 45.0, y: 3.0}}
+  - {name: amr_1, profile: ridgeback, pose: {x: 95.0, y: 3.0}}
   - {name: amr_1, profile: ridgeback, spawn_point: dock_z}
 EOF
 start=$(date +%s)

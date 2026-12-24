@@ -1,22 +1,22 @@
 # yaml-language-server: $schema=../../../fac_arena_core/fac_arena_core/schema/scenario.schema.json
 name: empty_hall
-description: Phase 1 smoke scene, a 30 x 20 m hall with a few props, two Ridgebacks and an SO-101 on a workbench.
+description: Phase 1 smoke scene, a 90 x 60 m hall with a few props, two Ridgebacks and an SO-101 on a workbench.
 hall:
-  size: [30, 20]
+  size: [90, 60]
   height: 8
-  pillars: {spacing: [10, 10]}
+  pillars: {spacing: [30, 30]}
   floor: {lanes: true}
   lighting: industrial
 physics:
   hz: 120
 spawn_points:
-  - {name: dock_a, pose: {x: 3.0, y: 3.0, yaw_deg: 0}}
-  - {name: dock_b, pose: {x: 3.0, y: 5.0, yaw_deg: 0}}
+  - {name: dock_a, pose: {x: 9, y: 13, yaw_deg: 0}}
+  - {name: dock_b, pose: {x: 9, y: 15, yaw_deg: 0}}
 zones:
-  - {name: storage, type: area, polygon: [[12, 13], [26, 13], [26, 19], [12, 19]]}
-  - {name: no_go, type: keepout, polygon: [[24, 1], [29, 1], [29, 5], [24, 5]]}
+  - {name: storage, type: area, polygon: [[50, 45], [64, 45], [64, 51], [50, 51]]}
+  - {name: no_go, type: keepout, polygon: [[77, 7], [82, 7], [82, 11], [77, 11]]}
 objects:
-  - {name: workbench, asset: "builtin:table", pose: {x: 20.0, y: 8.0}, params: {size: [1.2, 0.8, 0.75]}}
-  - {name: rack, asset: "builtin:rack", pose: {x: 19.0, y: 17.5}, params: {bays: 3, levels: 3}}
-  - {name: pallet, asset: "builtin:pallet", pose: {x: 12.0, y: 4.0}, array: {count: [1, 3], step: [0, 1.2]}}
-  - {name: crate, asset: "builtin:box", pose: {x: 14.5, y: 6.0, yaw_deg: 20}, params: {size: [0.6, 0.4, 0.4]}, physics: dynamic}
+  - {name: workbench, asset: "builtin:table", pose: {x: 60, y: 24}, params: {size: [1.2, 0.8, 0.75]}}
+  - {name: rack, asset: "builtin:rack", pose: {x: 57, y: 49.5}, params: {bays: 3, levels: 3}}
+  - {name: pallet, asset: "builtin:pallet", pose: {x: 36, y: 14.4}, array: {count: [1, 3], step: [0, 1.2]}}
+  - {name: crate, asset: "builtin:box", pose: {x: 43.5, y: 18, yaw_deg: 20}, params: {size: [0.6, 0.4, 0.4]}, physics: dynamic}

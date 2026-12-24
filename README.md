@@ -47,7 +47,7 @@ ros2 launch fac_arena_bringup arena.launch.py robots:=my_robots.yaml gui:=true t
 ros2 launch fac_arena_bringup arena.launch.py scenario:=logistics_demo robots:=robots_8.yaml
 ```
 
-Scenario mẫu: `empty_hall`, `logistics_demo` (50×30 m, có thêm `robots_8.yaml`), `production_line_demo`,
+Scenario mẫu: `empty_hall`, `logistics_demo` (150×90 m, có thêm `robots_8.yaml`), `production_line_demo`,
 `assembly_cell_demo` (có mobile manipulator `openarm_ridgeback` với camera). Object trong scenario lấy từ
 `builtin:` (kệ, pallet, bàn, hàng rào, CNC, trạm sạc, băng tải...), `nvidia:` (thư viện Isaac 6.0, ví dụ
 `nvidia:pallet`) hoặc `file:` (USD/mesh riêng). Chi tiết ở [docs/phase2-notes.md](docs/phase2-notes.md#asset).

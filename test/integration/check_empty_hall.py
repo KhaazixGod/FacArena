@@ -147,7 +147,7 @@ def main() -> int:
     ap.add_argument("--amr", default="amr_1")
     ap.add_argument("--arm", default="arm_1")
     ap.add_argument("--timeout", type=float, default=180.0, help="wall seconds to wait for the arena")
-    ap.add_argument("--expect-y", type=float, default=3.0, help="spawn y of --amr (yaw 0): range to the south wall")
+    ap.add_argument("--expect-y", type=float, default=13.0, help="spawn y of --amr (yaw 0): range to the south wall")
     ap.add_argument("--arm-link", default="jaw_tip", help="arm link that world -> link must resolve to")
     ap.add_argument("--quick", action="store_true", help="only topics, spawn pose and TF (no driving)")
     args = ap.parse_args()
@@ -194,7 +194,7 @@ def main() -> int:
     check("rates", 9.5 <= rates[f"/{amr}/scan"] <= 10.5 and rates[f"/{amr}/odom"] >= 30
           and rates[f"/{arm}/joint_states"] >= 30, per_sim_second=rates)
 
-    # scan sanity at the start pose (3, 3, yaw 0): the south wall is ~3 m to the right
+    # scan sanity at the start pose (dock_a: 9, 13, yaw 0): the south wall is ~13 m to the right
     scan: LaserScan = node.last[f"/{amr}/scan"]
     finite = [r for r in scan.ranges if math.isfinite(r)]
     near = [r for r in finite if r < 0.3]

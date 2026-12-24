@@ -22,7 +22,7 @@ def test_empty_hall_compiles_and_writes_the_run(tmp_path):
     on_disk = json.loads((run_dir / "run_spec.json").read_text())
     assert [r["name"] for r in on_disk["robots"]] == ["amr_1", "amr_2", "arm_1"]
     amr_1, amr_2, arm = on_disk["robots"]
-    assert amr_1["pose"] == {"x": 3.0, "y": 3.0, "z": 0.0, "yaw": 0.0} and amr_1["z_auto"]  # from spawn point dock_a
+    assert amr_1["pose"] == {"x": 9.0, "y": 13.0, "z": 0.0, "yaw": 0.0} and amr_1["z_auto"]  # from spawn point dock_a
     assert math.isclose(amr_2["pose"]["yaw"], math.pi / 2)
     assert arm["pose"]["z"] == 0.75 and not arm["z_auto"] and arm["import"]["fix_base"]
     assert amr_1["ros"]["tf_topic"] == "/amr_1/tf" and amr_1["ros"]["odom_frame"] == "odom"
@@ -48,19 +48,19 @@ def test_prefixed_tf_mode_prefixes_frames(robots_file):
 def test_every_problem_is_reported_at_once(robots_file):
     errors = _errors("empty_hall", robots_file([
         {"name": "amr_1", "profile": "ridgeback", "spawn_point": "nowhere"},
-        {"name": "amr_2", "profile": "ridgeback", "pose": {"x": 40.0, "y": 7.0}},
+        {"name": "amr_2", "profile": "ridgeback", "pose": {"x": 95.0, "y": 7.0}},
         {"name": "amr_3", "profile": "no_such_profile", "pose": {"x": 5.0, "y": 7.0}},
-        {"name": "amr_4", "profile": "ridgeback", "pose": {"x": 12.0, "y": 4.0}},
+        {"name": "amr_4", "profile": "ridgeback", "pose": {"x": 36.0, "y": 14.4}},
         {"name": "amr_4", "profile": "ridgeback", "pose": {"x": 6.0, "y": 4.0}},
-        {"name": "amr_6", "profile": "ridgeback", "pose": {"x": 10.2, "y": 10.1}},
+        {"name": "amr_6", "profile": "ridgeback", "pose": {"x": 30.2, "y": 30.1}},
     ]))
     text = "\n".join(errors)
     assert "spawn_point 'nowhere' is not defined" in text
-    assert "'amr_2' at (40.00, 7.00) does not fit inside" in text
+    assert "'amr_2' at (95.00, 7.00) does not fit inside" in text
     assert "profile 'no_such_profile' not found" in text
     assert "duplicate robot name 'amr_4'" in text
     assert "overlaps object 'pallet_0'" in text
-    assert "'amr_6' at (10.20, 10.10) overlaps a pillar" in text
+    assert "'amr_6' at (30.20, 30.10) overlaps a pillar" in text
 
 
 def test_sensor_link_must_exist(robots_file):
@@ -71,7 +71,7 @@ def test_sensor_link_must_exist(robots_file):
 
 def test_arm_on_the_workbench_is_not_an_overlap(robots_file):
     _, spec = compile_run("empty_hall", robots_file([{"name": "arm_1", "profile": "so101",
-                                                      "pose": {"x": 20.0, "y": 8.0, "z": 0.75}}]), write=False)
+                                                      "pose": {"x": 60.0, "y": 24.0, "z": 0.75}}]), write=False)
     assert spec["robots"][0]["base"]["type"] == "fixed"
-    errors = _errors("empty_hall", robots_file([{"name": "arm_1", "profile": "so101", "pose": {"x": 20.0, "y": 8.0}}]))
+    errors = _errors("empty_hall", robots_file([{"name": "arm_1", "profile": "so101", "pose": {"x": 60.0, "y": 24.0}}]))
     assert any("overlaps object 'workbench'" in e for e in errors)
